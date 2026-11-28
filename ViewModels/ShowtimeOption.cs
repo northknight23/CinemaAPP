@@ -55,7 +55,7 @@ namespace CinemaAPP.ViewModels
         {
             if (now >= EndTime) return "END";
             if (now >= StartTime) return "START";
-            return FreeSeats <= 0 ? "HẾT VÉ" : "";
+            return FreeSeats <= 0 ? "ĐÃ HẾT GHẾ" : "";
         }
 
         internal void NotifyAvailabilityChanged()
