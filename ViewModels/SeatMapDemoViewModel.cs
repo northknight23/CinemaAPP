@@ -21,10 +21,16 @@ namespace CinemaAPP.ViewModels
         public int ShowtimeCount => Movies.Sum(m => m.Showtimes.Count);
 
         private ShowtimeOption currentShowtime = new();
+        private long showtimeSelectionVersion;
         public ShowtimeOption CurrentShowtime
         {
             get => currentShowtime;
-            set => SetProperty(ref currentShowtime, value);
+            set
+            {
+                if (ReferenceEquals(currentShowtime, value)) return;
+                showtimeSelectionVersion++;
+                SetProperty(ref currentShowtime, value);
+            }
         }
 
         public ObservableCollection<SeatRowItem> Rows { get; } = new ObservableCollection<SeatRowItem>();
@@ -242,6 +248,7 @@ namespace CinemaAPP.ViewModels
             isSyncing = true;
             try
             {
+                long selectionVersion = showtimeSelectionVersion;
                 int currentShowId = CurrentShowtime.ShowtimeID;
                 int currentRoomId = CurrentShowtime.RoomID;
 
@@ -257,6 +264,9 @@ namespace CinemaAPP.ViewModels
                     }
                     return (mList, seats, sold);
                 });
+
+                // Bỏ kết quả cũ cả khi người dùng đổi suất rồi quay lại suất ban đầu.
+                if (selectionVersion != showtimeSelectionVersion) return;
 
                 // 1. Đồng bộ danh sách phim & suất chiếu hôm nay (số ghế trống, tên phòng...)
                 var currentIds = Movies.SelectMany(m => m.Showtimes).Select(s => s.ShowtimeID).ToList();
