@@ -294,7 +294,7 @@ namespace CinemaAPP.ViewModels
             // Có cột kỳ trước: cặp (kỳ này | 4px | kỳ trước) nằm giữa ô → tâm cột kỳ này lệch trái (barWidth/2 + 2).
             // Kỳ trước trống: chỉ còn cột kỳ này, nằm đúng giữa ô (thẳng hàng nhãn ngày).
             // Điểm "TB 3 ngày" luôn đặt đúng giữa cột kỳ này.
-            var offsets = previous.Select(p => p.SoldSeats > 0 ? -(barWidth / 2 + 2) : 0.0).ToArray();
+            var offsets = previous.Select(p => p.SoldSeats > 0 ? (barWidth / 2 + 2) : 0.0).ToArray();
 
             // Tỷ lệ lấp đầy từng ngày (%) — vẽ theo trục phụ 0–100% nên không phụ thuộc axisMax của số vé
             var occupancy = current.Select(d => d.Occupancy).ToArray();
@@ -304,7 +304,7 @@ namespace CinemaAPP.ViewModels
             // (cặp cột: kỳ này | 4px | kỳ trước). Ngày kỳ trước KHÔNG có suất chiếu → NaN: đường đứt đoạn, không kéo về 0%.
             var prevOccupancy = previous.Select(d => d.Occupancy).ToArray();
             var prevHeights = previous.Select(d => d.Seats > 0 ? Math.Min(d.Occupancy, 100) / 100 * PlotHeight : double.NaN).ToArray();
-            double prevOffset = barWidth / 2 + 2;
+            double prevOffset = -barWidth / 2 + 2;
             bool showPrev = previous.Any(p => p.Seats > 0);
 
             ChartDays.Clear();
@@ -327,6 +327,8 @@ namespace CinemaAPP.ViewModels
                     TipOccupancy = $"Lấp đầy: {Format.Number((int)Math.Round(occupancy[i]))}%",
                     PointMargin = PointAt(heights[i] - 6, offsets[i]),
                     HasPrevOccupancy = p.Seats > 0,
+                    TipPrevDate = $"{DayLong[(int)p.Day.DayOfWeek]},{p.Day:dd'/'MM'/'yyyy}",
+                    TipPrevTickets =$"{Format.Number(p.SoldSeats)} vé",
                     TipPrevOccupancy = $"Lấp đầy: {Format.Number((int)Math.Round(prevOccupancy[i]))}%",
                     PrevPointMargin = PointAt(double.IsNaN(prevHeights[i]) ? 0 : prevHeights[i] - 6, prevOffset),
                 });
@@ -495,6 +497,8 @@ namespace CinemaAPP.ViewModels
         public string ChipText { get; init; } = "";
         public string TipDate { get; init; } = "";
         public string TipTickets { get; init; } = "";   // vé của các suất chiếu trong ngày (gồm cả vé bán trước)
+        public string TipPrevTickets { get; init; } = "";
+        public string TipPrevDate { get; init; } = "";
         public string TipPrevious { get; init; } = "";
         public string TipOccupancy { get; init; } = "";
 
