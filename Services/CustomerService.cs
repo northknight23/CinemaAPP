@@ -34,7 +34,7 @@ namespace CinemaAPP.Services
                          ISNULL(SUM(CASE WHEN b.BookingStatus = @Paid AND b.CreatedAt < @PeriodStart THEN b.TotalAmount END), 0) AS SpentBeforePeriod,
                          SUM(CASE WHEN b.BookingStatus = @Paid AND b.CreatedAt < @PeriodStart THEN 1 ELSE 0 END) AS PaidOrdersBeforePeriod
                   FROM CUSTOMER c
-                  LEFT JOIN BOOKING b ON b.CustomerID = c.CustomerID AND b.CreatedAt <@Now
+                  LEFT JOIN BOOKING b ON b.CustomerID = c.CustomerID AND b.CreatedAT <= @Now
                   GROUP BY c.CustomerID, c.FullName, c.Phone, c.Points
                   ORDER BY c.CustomerID", conn);
             cmd.Parameters.Add("@Paid", SqlDbType.NVarChar, 20).Value = BookingStatus.Paid.ToString();

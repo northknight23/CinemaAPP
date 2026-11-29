@@ -58,19 +58,21 @@
                 <Setter Property="VerticalAlignment" Value="Bottom"/>
                 <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             </Style>
-            <!-- Biến thiên: Tag = true → tăng (xanh lá, mũi tên lên); false → giảm (xanh dương, mũi tên xuống) -->
+            <!-- Biến thiên: Tag = true → tăng (xanh lá, mũi tên lên); false → giảm (do, mũi tên xuống) -->
             <Style x:Key="TrendPanel" TargetType="StackPanel">
                 <Setter Property="Orientation" Value="Horizontal"/>
                 <Setter Property="VerticalAlignment" Value="Bottom"/>
-                <Setter Property="TextElement.Foreground" Value="{StaticResource PrimaryBrush}"/>
                 <Setter Property="TextElement.FontWeight" Value="SemiBold"/>
                 <Setter Property="TextElement.FontSize" Value="13.5"/>
-                <Style.Triggers>
-                    <Trigger Property="Tag">
-                        <Trigger.Value><sys:Boolean>True</sys:Boolean></Trigger.Value>
-                        <Setter Property="TextElement.Foreground" Value="{StaticResource TrendUpBrush}"/>
-                    </Trigger>
-                </Style.Triggers>
+                <Setter Property="TextElement.Foreground" Value="{StaticResource ErrorBrush}"/>
+                    <Style.Triggers>
+                        <Trigger Property="Tag" Value="up">
+                            <Setter Property="TextElement.Foreground" Value="{StaticResource TrendUpBrush}"/>
+                        </Trigger>
+                        <Trigger Property="Tag" Value="flat">
+                            <Setter Property="TextElement.Foreground" Value="{StaticResource TextMutedBrush}"/>
+                        </Trigger>
+                    </Style.Triggers>
             </Style>
             <Style x:Key="TrendArrow" TargetType="Path">
                 <Setter Property="Data" Value="M12,19 V5 M6,11 L12,5 L18,11"/>
@@ -91,7 +93,15 @@
                     </Setter.Value>
                 </Setter>
                 <Style.Triggers>
-                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=StackPanel}}" Value="True">
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=StackPanel}}" Value="flat">
+                        <Setter Property="Data" Value="M5,12 H19"/>
+                        <Setter Property="RenderTransform">
+                            <Setter.Value>
+                                <RotateTransform Angle="0"/>
+                            </Setter.Value>
+                        </Setter>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=StackPanel}}" Value="up">
                         <Setter Property="RenderTransform">
                             <Setter.Value>
                                 <RotateTransform Angle="0"/>

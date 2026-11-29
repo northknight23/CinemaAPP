@@ -340,9 +340,14 @@
 
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,0,8">
                         <StackPanel>
+                            
                             <Grid Style="{StaticResource DetailRow}">
-                                <TextBlock Text="Phim" Style="{StaticResource Muted}"/>
-                                <TextBlock Text="{Binding MovieTitle}" Style="{StaticResource Cell}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Phim" Style="{StaticResource Muted}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding MovieTitle}" ToolTip="{Binding MovieTitle}" Style="{StaticResource Cell}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
                             </Grid>
                             <Grid Style="{StaticResource DetailRow}">
                                 <TextBlock Text="Suất" Style="{StaticResource Muted}"/>

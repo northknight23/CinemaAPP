@@ -52,13 +52,8 @@
                                Margin="0,4,0,0" Foreground="{StaticResource TextMutedBrush}"/>
                 </StackPanel>
                 <Button Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Top"
-                        Style="{StaticResource DashIconButton}" Click="OpenMenu" ToolTip="Tùy chọn">
-                    <Path Style="{StaticResource DashIcon}" Data="{StaticResource IcMore}" Stroke="{StaticResource TextBrush}"/>
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="Tải lại số liệu" Command="{Binding ReloadCommand}"/>
-                        </ContextMenu>
-                    </Button.ContextMenu>
+                        Style="{StaticResource DashIconButton}" ToolTip="Tải lại số liệu" Command="{Binding ReloadCommand}">
+                    <Path Style="{StaticResource DashIcon}" Data="{StaticResource IcRefresh}" Stroke="{StaticResource TextBrush}"/>
                 </Button>
             </Grid>
 
@@ -99,8 +94,7 @@
                                     <ContentControl Content="{Binding RevenueDelta}" ContentTemplate="{StaticResource DeltaPillTemplate}"
                                      Margin="0,6,0,0" Focusable="False"/>
                                     <!-- Cùng cách tính với màn Thống kê doanh thu (RevenueService) -->
-                                    <TextBlock Text="Theo đơn lập trong ngày" Margin="0,6,0,0" FontSize="12.5"
-                                               Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                    
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -209,9 +203,8 @@
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding TotalTicketsText}" FontSize="34" FontWeight="Bold" VerticalAlignment="Center"/>
-                                    <ContentControl Content="{Binding TotalDelta}" ContentTemplate="{StaticResource DeltaPillTemplate}" Margin="10,0" Focusable="False"/>
-                                    <TextBlock Text="{Binding CompareText}" VerticalAlignment="Center"
-                                               Foreground="{StaticResource TextMutedBrush}"/>
+                                    <ContentControl Content="{Binding TotalDelta}" ContentTemplate="{StaticResource DeltaPillTemplate}" Margin="10,0" HorizontalAlignment="Center" VerticalAlignment="Center" Focusable="False"/>
+                   
                                 </StackPanel>
                             </DockPanel>
 
@@ -272,8 +265,47 @@
                                             
                                                         </Canvas>
                                                         <StackPanel Orientation="Horizontal">
+                                                            <Border Width="{Binding BarWidth}" Height="{Binding PreviousHeight}" Margin="4,0,0,0"
+                                                                Visibility="{Binding HasPrevious, Converter={StaticResource BoolToVis}}"
+                                                                VerticalAlignment="Bottom" CornerRadius="4,4,0,0"
+                                                                Background="{StaticResource TealSoftBrush}" ToolTipService.InitialShowDelay="0">
+                                                                <Border.ToolTip>
+                                                                    <ToolTip Style="{StaticResource NavyTip}" Placement="Mouse">
+                                                                        <StackPanel TextElement.FontSize="12.5">
+                                                                            <TextBlock Text="{Binding TipPrevDate}" Foreground="{StaticResource OnNavyMutedBrush}"/>
+                                                                            <!-- Chỉ nói về suất chiếu (theo ngày chiếu); tiền xem ở thẻ Doanh thu / màn Thống kê -->
+                                                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                                                <TextBlock Text="Vé của suất:" Foreground="{StaticResource OnNavyMutedBrush}" VerticalAlignment="Bottom"/>
+                                                                                <TextBlock Text="{Binding TipPrevTickets}" Margin="4,0,0,0" FontSize="14" FontWeight="Medium"
+                                                                                    Foreground="{StaticResource OnNavyBrush}"/>
+                                                                            </StackPanel>
+                                                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                                                <Ellipse Width="8" Height="8" Fill="{StaticResource TealBrush}" VerticalAlignment="Center"/>
+                                                                                <TextBlock Text="{Binding TipPrevOccupancy}" Margin="6,0,0,0" Foreground="{StaticResource OnNavyBrush}"/>
+                                                                            </StackPanel>
+                                                                        </StackPanel>
+                                                                    </ToolTip>
+                                                                </Border.ToolTip>
+                                                            </Border>
                                                             <Border Width="{Binding BarWidth}" Height="{Binding CurrentHeight}"
-                                                                    VerticalAlignment="Bottom" CornerRadius="4,4,0,0">
+                                                                    VerticalAlignment="Bottom" CornerRadius="4,4,0,0" ToolTipService.InitialShowDelay="0">
+                                                                <Border.ToolTip>
+                                                                    <ToolTip Style="{StaticResource NavyTip}" Placement="Mouse">
+                                                                        <StackPanel TextElement.FontSize="12.5">
+                                                                            <TextBlock Text="{Binding TipDate}" Foreground="{StaticResource OnNavyMutedBrush}"/>
+                                                                            <!-- Chỉ nói về suất chiếu (theo ngày chiếu); tiền xem ở thẻ Doanh thu / màn Thống kê -->
+                                                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                                                <TextBlock Text="Vé của suất:" Foreground="{StaticResource OnNavyMutedBrush}" VerticalAlignment="Bottom"/>
+                                                                                <TextBlock Text="{Binding TipTickets}" Margin="4,0,0,0" FontSize="14" FontWeight="Medium"
+                                                                                    Foreground="{StaticResource OnNavyBrush}"/>
+                                                                            </StackPanel>
+                                                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                                                <Ellipse Width="8" Height="8" Fill="{StaticResource TealBrush}" VerticalAlignment="Center"/>
+                                                                                <TextBlock Text="{Binding TipOccupancy}" Margin="6,0,0,0" Foreground="{StaticResource OnNavyBrush}"/>
+                                                                            </StackPanel>
+                                                                        </StackPanel>
+                                                                    </ToolTip>
+                                                                </Border.ToolTip>
                                                                 <Border.Style>
                                                                     <Style TargetType="Border">
                                                                         <Setter Property="Background" Value="{StaticResource TealBrush}"/>
@@ -285,10 +317,6 @@
                                                                     </Style>
                                                                 </Border.Style>
                                                             </Border>
-                                                            <Border Width="{Binding BarWidth}" Height="{Binding PreviousHeight}" Margin="4,0,0,0"
-                                                                    Visibility="{Binding HasPrevious, Converter={StaticResource BoolToVis}}"
-                                                                    VerticalAlignment="Bottom" CornerRadius="4,4,0,0"
-                                                                    Background="{StaticResource TealSoftBrush}"/>
                                                         </StackPanel>
                                                     </StackPanel>
                                                 </Grid>
@@ -307,7 +335,7 @@
                                                  Values="{Binding TrendHeights}" Offsets="{Binding TrendOffsets}"
                                                  Stroke="{StaticResource TealDarkBrush}"/>
 
-                                    <!-- Điểm TB 3 ngày: rê chuột vào hiện ngày, số vé, doanh thu -->
+                              
                                     <ItemsControl ItemsSource="{Binding ChartDays}" Margin="10,0">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -324,13 +352,19 @@
                                                           Margin="{Binding PrevPointMargin}"
                                                           Visibility="{Binding HasPrevOccupancy, Converter={StaticResource BoolToVis}}"
                                                           ToolTipService.InitialShowDelay="0" ToolTipService.ShowDuration="60000">
-                                                        
+
                                                         <Grid.ToolTip>
                                                             <ToolTip Style="{StaticResource NavyTip}">
                                                                 <StackPanel TextElement.FontSize="12.5">
-                                                                    <TextBlock Text="{Binding TipPrevious}" Foreground="{StaticResource OnNavyMutedBrush}"/>
+                                                                    <TextBlock Text="{Binding TipPrevDate}" Foreground="{StaticResource OnNavyMutedBrush}"/>
+                                                                    <!-- Chỉ nói về suất chiếu (theo ngày chiếu); tiền xem ở thẻ Doanh thu / màn Thống kê -->
                                                                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                                        <Ellipse Width="8" Height="8" Fill="{StaticResource TealSoftBrush}" VerticalAlignment="Center"/>
+                                                                        <TextBlock Text="Vé của suất:" Foreground="{StaticResource OnNavyMutedBrush}" VerticalAlignment="Bottom"/>
+                                                                        <TextBlock Text="{Binding TipPrevTickets}" Margin="4,0,0,0" FontSize="14" FontWeight="Medium"
+                                                                            Foreground="{StaticResource OnNavyBrush}"/>
+                                                                    </StackPanel>
+                                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                                        <Ellipse Width="8" Height="8" Fill="{StaticResource TealBrush}" VerticalAlignment="Center"/>
                                                                         <TextBlock Text="{Binding TipPrevOccupancy}" Margin="6,0,0,0" Foreground="{StaticResource OnNavyBrush}"/>
                                                                     </StackPanel>
                                                                 </StackPanel>
