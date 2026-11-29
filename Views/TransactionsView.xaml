@@ -46,37 +46,70 @@
                 <TextBox Style="{StaticResource InputBox}" Width="190" Height="36" Margin="8,0,0,0" Tag="⌕  Mã đơn, SĐT hoặc tên khách"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          Visibility="{Binding IsListTab, Converter={StaticResource BoolToVis}}"/>
+                <Button Style="{StaticResource OutlineButton}" Width="36" Height="36" Margin="8,0,0,0"
+                     ToolTip="Tải lại" Command="{Binding ReloadCommand}">
+                    <Path Data="{StaticResource IcRefresh}" Stroke="{DynamicResource TextBrush}"
+                    Width="16" Height="16" Stretch="None" StrokeThickness="1.33"
+                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Button>
             </StackPanel>
         </DockPanel>
 
         <!-- ===== 4 ô số ===== -->
         <UniformGrid Grid.Row="1" Rows="1" Margin="0,8,0,8">
-            <Border Style="{StaticResource Card}" Margin="0,0,4,0" Padding="16,10">
-                <StackPanel>
-                    <TextBlock Text="Đơn đã bán" Style="{StaticResource Muted}"/>
-                    <TextBlock Text="{Binding OrdersText}" Style="{StaticResource KpiValue}"/>
-                </StackPanel>
+        
+                <Border Style="{StaticResource Card}" Margin="0,0,4,0" Padding="16,10">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Width="36" Height="36" CornerRadius="10" Background="{DynamicResource InfoBgBrush}">
+                        <Path Data="{StaticResource IcReceipt}" Stroke="{DynamicResource InfoBrush}" StrokeThickness="1.4"
+                            Width="16" Height="16" Stretch="Uniform" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Đơn đã bán" Style="{StaticResource Muted}"/>
+                        <TextBlock Text="{Binding OrdersText}" Style="{StaticResource KpiValue}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            
+            <Border Style="{StaticResource Card}" Margin="4,0" Padding="16,10">
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Width="36" Height="36" CornerRadius="10" Background="{DynamicResource InfoBgBrush}">
+                        <Path Data="{StaticResource IcTicket}" Stroke="{DynamicResource InfoBrush}" StrokeThickness="1.4"
+              Width="16" Height="16" Stretch="Uniform" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Vé đã bán" Style="{StaticResource Muted}"/>
+                        <TextBlock Text="{Binding TicketsText}" Style="{StaticResource KpiValue}"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
             <Border Style="{StaticResource Card}" Margin="4,0" Padding="16,10">
-                <StackPanel>
-                    <TextBlock Text="Vé đã bán" Style="{StaticResource Muted}"/>
-                    <TextBlock Text="{Binding TicketsText}" Style="{StaticResource KpiValue}"/>
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="4,0" Padding="16,10">
-                <StackPanel>
-                    <TextBlock Text="Thực thu" Style="{StaticResource Muted}"/>
-                    <TextBlock Text="{Binding RevenueText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource SuccessBrush}"/>
-                </StackPanel>
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Width="36" Height="36" CornerRadius="10" Background="{DynamicResource InfoBgBrush}">
+                        <Path Data="{StaticResource IcWallet}" Stroke="{DynamicResource InfoBrush}" StrokeThickness="1.4"
+              Width="16" Height="16" Stretch="Uniform" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Thực thu" Style="{StaticResource Muted}"/>
+                        <TextBlock Text="{Binding RevenueText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource SuccessBrush}"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
             <Border Style="{StaticResource Card}" Margin="4,0,0,0" Padding="16,10">
-                <StackPanel>
-                    <TextBlock Text="Đơn đã hủy" Style="{StaticResource Muted}"/>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding CancelledText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource ErrorBrush}"/>
-                        <TextBlock Text="{Binding RefundText}" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="8,0,0,4"/>
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Width="36" Height="36" CornerRadius="10" Background="{DynamicResource InfoBgBrush}">
+                        <Path Data="{StaticResource IcTicketCancel}" Stroke="{DynamicResource InfoBrush}" StrokeThickness="1.4"
+              Width="16" Height="16" Stretch="Uniform" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Đơn đã hủy" Style="{StaticResource Muted}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding CancelledText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource ErrorBrush}"/>
+                            <TextBlock Text="{Binding RefundText}" Style="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="8,0,0,4"/>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
+                </DockPanel>
             </Border>
         </UniformGrid>
 

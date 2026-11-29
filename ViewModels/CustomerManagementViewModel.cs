@@ -30,19 +30,19 @@ namespace CinemaAPP.ViewModels
         // ================= 4 thẻ số liệu =================
         public string MembersValue { get; private set; } = "0";
         public string MembersTrendText { get; private set; } = "";
-        public bool MembersTrendUp { get; private set; } = true;
+        public string MembersTrendUp { get; private set; } = "flat";
 
         public string ReturningValue { get; private set; } = "0";
         public string ReturningTrendText { get; private set; } = "";
-        public bool ReturningTrendUp { get; private set; } = true;
+        public string ReturningTrendUp { get; private set; } = "flat";
 
         public string RevenueValue { get; private set; } = "0";
         public string RevenueTrendText { get; private set; } = "";
-        public bool RevenueTrendUp { get; private set; } = true;
+        public string RevenueTrendUp { get; private set; } = "flat";
 
         public string GoldValue { get; private set; } = "0";
         public string GoldTrendText { get; private set; } = "";
-        public bool GoldTrendUp { get; private set; } = true;
+        public string GoldTrendUp { get; private set; } = "flat";
 
         private (decimal ThisPeriod, decimal LastPeriod) memberRevenue;
 
@@ -323,8 +323,12 @@ namespace CinemaAPP.ViewModels
 
     
         // Chữ % + tăng/giảm. Kỳ trước = 0 → "Mới" (xem Format.Change)
-        private static (string Text, bool Up) Trend(decimal now, decimal before)
-            => (Format.Change(now, before), now >= before);
+        private static (string Text, string Dir) Trend(decimal now, decimal before)
+        {
+            string text = Format.Change(now, before);
+            string dir = text == "0%" ? "flat" : now > before ? "up" : "down";
+            return (text, dir);
+        }
 
         private static decimal? NextTierAt(Customer c) => c.Tier switch
         {

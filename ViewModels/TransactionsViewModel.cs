@@ -208,9 +208,11 @@ namespace CinemaAPP.ViewModels
         public ICommand ConfirmCancelCommand { get; }
         public ICommand BackCommand { get; }
         public ICommand ConfirmHandoverCommand { get; }
+        public ICommand ReloadCommand { get; }
 
         public TransactionsViewModel()
         {
+            ReloadCommand = new RelayCommand(_ => Refresh());
             DateTime today = DateTime.Today;
             DateOptions = new List<DateRange>
             {
