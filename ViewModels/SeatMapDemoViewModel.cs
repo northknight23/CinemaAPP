@@ -167,6 +167,10 @@ namespace CinemaAPP.ViewModels
         public ICommand SetCashCommand { get; }
         public ICommand PayCommand { get; }
         public ICommand ReloadCommand { get; }
+        public ICommand CheckoutCommand { get; }
+
+        // View đăng ký sự kiện này để mở hộp thoại in. ViewModel không biết gì về PrintDialog.
+        public event EventHandler<PrintableTicket>? PrintRequested;
 
         private PrintableTicket? previewTicket;
         public PrintableTicket? PreviewTicket
@@ -180,6 +184,8 @@ namespace CinemaAPP.ViewModels
         }
         public bool IsPaidTicket => PreviewTicket?.Sale != null;
         public bool CanPay => CurrentShowtime.CanSell && SelectedCount > 0 && IsRedemptionValid && (Method != PaymentMethod.Cash || Cash >= Total);
+        // Đang xem vé của đơn đã thanh toán và chưa bị hủy
+        private bool CanPrint => PreviewTicket is { Sale: { IsCancelled: false } };
 
         public SeatMapDemoViewModel()
         {
@@ -217,6 +223,8 @@ namespace CinemaAPP.ViewModels
 
             // Tiền mặt phải đưa đủ; chuyển khoản / thẻ thì nhân viên bấm sau khi đã nhận tiền
             PayCommand = new RelayCommand(_ => Pay(), _ => CanPay);
+            // Nút cuối cột phải: đã thanh toán thì In vé, chưa thì Thanh toán
+            CheckoutCommand = new RelayCommand(_ => Checkout(), _ => CanPrint || CanPay);
             ReloadCommand = new RelayCommand(_ => LoadShowtimes());
             LoadShowtimes();
         }
@@ -434,6 +442,38 @@ namespace CinemaAPP.ViewModels
             }
             catch (Exception ex) { MemberText = "Không tìm được khách từ SQL Server: " + ex.Message; }
         }
+
+        // Thay cho Checkout_Click ở code-behind
+        private void Checkout()
+        {
+            if (CanPrint) RequestPrint(PreviewTicket!);
+            else if (CanPay) Pay();
+        }
+
+        private void RequestPrint(PrintableTicket ticket)
+        {
+            if (IsStillPaid(ticket))
+                PrintRequested?.Invoke(this, ticket);
+        }
+
+        // Kiểm tra trên CSDL đơn còn ở trạng thái Paid không.
+        // View gọi lại hàm này một lần nữa sau khi người dùng chọn xong máy in.
+        public bool IsStillPaid(PrintableTicket ticket)
+        {
+            try
+            {
+                if (bookingService.IsBookingPaid(ticket.Sale!.BookingID)) return true;
+                ShowMessage("Đơn đã hủy hoặc không còn hợp lệ để in.", true);
+            }
+            catch (Exception ex)
+            {
+                ShowMessage("Không kiểm tra được đơn trên SQL Server: " + ex.Message, true);
+            }
+            return false;
+        }
+
+        public void ReportPrintError() =>
+            ShowMessage("Không gửi được vé đến máy in. Hãy kiểm tra máy in và thử lại.", true);
 
         private void Pay()
         {
