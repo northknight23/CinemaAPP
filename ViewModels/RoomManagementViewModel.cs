@@ -542,7 +542,8 @@ namespace CinemaAPP.ViewModels
         {
             try
             {
-                var rows = await Task.Run(() => _roomService.GetSeatMap(room.RoomID, showtimeId));
+                var (seats, soldIds) = await Task.Run(() => _roomService.GetSeatData(room.RoomID, showtimeId));
+                var rows = SeatRowItem.BuildRows(seats, 0m, soldIds);
                 SeatMapRows = new ObservableCollection<SeatRowItem>(rows);
                 UpdateSeatMapSummary(rows, showtimeId.HasValue);
             }
@@ -674,7 +675,7 @@ namespace CinemaAPP.ViewModels
             var latestSeatIds = physSeats.Select(s => s.SeatID).ToList();
             if (!currentSeatIds.SequenceEqual(latestSeatIds))
             {
-                var rebuilt = BookingService.BuildSeatRows(physSeats, 0m, currentShow != null ? soldIds : null);
+                var rebuilt = SeatRowItem.BuildRows(physSeats, 0m, currentShow != null ? soldIds : null);
                 SeatMapRows = new ObservableCollection<SeatRowItem>(rebuilt);
             }
             else

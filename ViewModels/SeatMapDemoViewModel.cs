@@ -262,7 +262,7 @@ namespace CinemaAPP.ViewModels
 
                 var (latestMovies, latestSeats, latestSoldIds) = await Task.Run(() =>
                 {
-                    var mList = bookingService.GetTodayShowtimes();
+                    var mList = MovieShowtimes.GroupFrom(bookingService.GetTodayShowtimes());
                     List<Seat>? seats = null;
                     HashSet<int>? sold = null;
                     if (currentShowId > 0 && currentRoomId > 0)
@@ -318,7 +318,7 @@ namespace CinemaAPP.ViewModels
                     {
                         // Cấu trúc ghế phòng chiếu vừa được Admin cập nhật -> dựng lại sơ đồ ghế
                         Rows.Clear();
-                        var rebuilt = BookingService.BuildSeatRows(latestSeats, CurrentShowtime.BasePrice, latestSoldIds);
+                        var rebuilt = SeatRowItem.BuildRows(latestSeats, CurrentShowtime.BasePrice, latestSoldIds);
                         foreach (var row in rebuilt) Rows.Add(row);
                         TotalSeats = latestSeats.Count;
                         OnPropertyChanged(nameof(TotalSeats));
@@ -375,7 +375,7 @@ namespace CinemaAPP.ViewModels
             CurrentShowtime = new ShowtimeOption();
             try
             {
-                foreach (var movie in bookingService.GetTodayShowtimes()) Movies.Add(movie);
+                foreach (var movie in MovieShowtimes.GroupFrom(bookingService.GetTodayShowtimes())) Movies.Add(movie);
                 var first = Movies.SelectMany(m => m.Showtimes).FirstOrDefault(s => s.CanSell);
                 if (first != null) SelectShowtime(first);
                 else ShowMessage("Không có suất còn mở bán hôm nay. Kiểm tra lịch chiếu hoặc bấm Tải lại.", false);
@@ -393,7 +393,7 @@ namespace CinemaAPP.ViewModels
             Rows.Clear();
             var seats = bookingService.GetSeats(CurrentShowtime.RoomID);
             var sold = bookingService.GetSoldSeatIds(CurrentShowtime.ShowtimeID);
-            var rows = BookingService.BuildSeatRows(seats, CurrentShowtime.BasePrice, sold);
+            var rows = SeatRowItem.BuildRows(seats, CurrentShowtime.BasePrice, sold);
             foreach (var row in rows) Rows.Add(row);
             TotalSeats = seats.Count;
             CurrentShowtime.FreeSeats = rows.SelectMany(r => r.Seats).Where(s => !s.IsAisle && !s.IsSold).Sum(s => s.SeatIDs.Count);
@@ -484,12 +484,12 @@ namespace CinemaAPP.ViewModels
                 ShowMessage("Cần đăng nhập tài khoản nhân viên để thanh toán.", true);
                 return;
             }
-            BookingResult result;
+            Booking sale;
             try
             {
                 var quotes = SelectedSeats.SelectMany(s => s.SeatIDs
                     .Select(id => new SeatQuote(id, s.Price / s.SeatIDs.Count))).ToArray();
-                result = bookingService.CreateBooking(user.AccountID, CurrentShowtime.ShowtimeID,
+                sale = bookingService.CreateBooking(user.AccountID, CurrentShowtime.ShowtimeID,
                     IsMemberFound ? currentMember?.CustomerID : null, Method, Cash, PointsUsed, quotes);
             }
             catch (Exception ex)
@@ -505,9 +505,10 @@ namespace CinemaAPP.ViewModels
                 return;
             }
 
+            var paidTicket = CreateTicket(sale);
             ResetOrder();
-            PreviewTicket = result.Ticket;
-            string message = $"Đã lưu đơn {result.Sale.BookingID} vào SQL Server: {Format.Money(result.Sale.TotalAmount)}.";
+            PreviewTicket = paidTicket;
+            string message = $"Đã lưu đơn {sale.BookingID} vào SQL Server: {Format.Money(sale.TotalAmount)}.";
             try { LoadSeatMap(); }
             catch { message += " Chưa tải lại được ghế; bấm Tải lại khi kết nối ổn định."; }
             ShowMessage(message, false);
