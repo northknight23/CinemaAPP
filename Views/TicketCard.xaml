@@ -35,17 +35,11 @@
                     </VisualBrush>
                 </Rectangle.Fill>
             </Rectangle>
-            <StackPanel Margin="12,10" TextElement.FontFamily="Consolas" TextElement.FontSize="12">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Viewbox Width="34" Height="34">
-                        <ContentControl Template="{StaticResource LogoUIT}"/>
-                    </Viewbox>
-                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="UIT" FontFamily="Segoe UI" FontSize="23" FontWeight="ExtraBold"/>
-                        <TextBlock Text="C I N E M A" FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold"/>
-                    </StackPanel>
-                </StackPanel>
-                <TextBlock Text="UIT CINEMA · Thủ Đức"
+            <StackPanel Margin="12,10" TextElement.FontFamily="Consolas" TextElement.FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+              
+
+                    <ContentControl Template="{StaticResource LogoUITFull}" HorizontalAlignment="Center" />
+                    <TextBlock Text="UIT CINEMA · Thủ Đức"
                            FontFamily="Segoe UI" FontSize="10" TextAlignment="Center" Margin="0,5,0,0"/>
                 <TextBlock Text="THẺ VÀO PHÒNG CHIẾU PHIM" FontSize="13" FontWeight="Bold"
                            TextAlignment="Center" Margin="0,5,0,2"/>
@@ -56,16 +50,22 @@
                 <TextBlock Text="{Binding Show.FormatAudio}"/>
                 <TextBlock Text="{Binding Show.RoomName}" FontSize="14" FontWeight="Bold"/>
                 <Line Style="{StaticResource TicketDivider}"/>
-                <ItemsControl ItemsSource="{Binding Seats}">
+                <ItemsControl ItemsSource="{Binding Seats}" Grid.IsSharedSizeScope="True">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Grid Margin="0,1">
-                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="auto" SharedSizeGroup="SeatLabel"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0">
                                     <Run Text="{Binding Label, Mode=OneWay}" FontWeight="Bold"/>
+                                </TextBlock>
+                                <TextBlock Grid.Column="1" Margin="10,0,0,0">
                                     <Run Text=" · "/><Run Text="{Binding TypeText, Mode=OneWay}"/>
                                 </TextBlock>
-                                <TextBlock Grid.Column="1" Text="{Binding PriceText}" Margin="6,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding PriceText}" Margin="6,0,0,0"/>
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

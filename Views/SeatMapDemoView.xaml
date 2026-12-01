@@ -273,7 +273,6 @@
         <!-- Nút THANH TOÁN -->
         <Style x:Key="PayButton" TargetType="Button">
             <Setter Property="Content" Value="THANH TOÁN"/>
-            <Setter Property="IsEnabled" Value="False"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
             <Setter Property="FontSize" Value="16"/>
@@ -305,17 +304,11 @@
                     <Setter Property="Background" Value="{DynamicResource CardBorderBrush}"/>
                     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding CanPay}" Value="True">
-                    <Setter Property="IsEnabled" Value="True"/>
-                </DataTrigger>
+                <!-- Bật/tắt nút do CheckoutCommand.CanExecute quyết định, không đặt IsEnabled ở đây -->
                 <DataTrigger Binding="{Binding IsPaidTicket}" Value="True">
                     <Setter Property="Content" Value="IN VÉ"/>
                     <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
                     <Setter Property="Foreground" Value="White"/>
-                    <Setter Property="IsEnabled" Value="True"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding PreviewTicket.Sale.IsCancelled}" Value="True">
-                    <Setter Property="IsEnabled" Value="False"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -575,7 +568,7 @@
                 <DockPanel>
                     <!-- Phần đáy cột (từ dưới lên): nút Thanh toán, thông báo, phương thức thanh toán -->
                     <Button x:Name="CheckoutButton" DockPanel.Dock="Bottom"
-                            Style="{StaticResource PayButton}" Click="Checkout_Click"/>
+                            Style="{StaticResource PayButton}" Command="{Binding CheckoutCommand}"/>
                     <Border DockPanel.Dock="Bottom" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
                         <Border.Style>
                             <Style TargetType="Border">

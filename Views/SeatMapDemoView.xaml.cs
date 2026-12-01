@@ -6,7 +6,6 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 using CinemaAPP.Helpers;
 using CinemaAPP.ViewModels;
-using CinemaAPP.Services;
 
 namespace CinemaAPP.Views
 {
@@ -15,6 +14,11 @@ namespace CinemaAPP.Views
         public SeatMapDemoView()
         {
             InitializeComponent();
+
+            // ViewModel kiểm tra đơn xong thì nhờ View mở hộp thoại in
+            if (DataContext is SeatMapDemoViewModel viewModel)
+                viewModel.PrintRequested += (_, ticket) => PrintTicket(viewModel, ticket);
+
             int tickCount = 0;
             var availabilityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             void RefreshAvailability()
@@ -53,28 +57,14 @@ namespace CinemaAPP.Views
             });
         }
 
-        private void Checkout_Click(object sender, RoutedEventArgs e)
-        {
-            if (DataContext is not SeatMapDemoViewModel vm)
-                return;
-
-            if (vm.PreviewTicket is { Sale: { IsCancelled: false } } paidTicket)
-                PrintTicket(paidTicket);
-            else if (vm.PayCommand.CanExecute(null))
-                vm.PayCommand.Execute(null);
-        }
-
-        private void PrintTicket(PrintableTicket ticket)
+        // Chỉ lo phần giao diện in: hộp thoại máy in, khổ giấy, dựng trang
+        private void PrintTicket(SeatMapDemoViewModel vm, PrintableTicket ticket)
         {
             try
             {
-                var service = new BookingService();
-                if (!service.IsBookingPaid(ticket.Sale!.BookingID))
-                    throw new InvalidOperationException("Đơn đã hủy hoặc không còn hợp lệ để in.");
                 var dialog = new PrintDialog();
                 if (dialog.ShowDialog() != true) return;
-                if (!service.IsBookingPaid(ticket.Sale.BookingID))
-                    throw new InvalidOperationException("Đơn đã hủy trong lúc chọn máy in.");
+                if (!vm.IsStillPaid(ticket)) return;   // đơn bị hủy trong lúc chọn máy in
 
                 var capabilities = dialog.PrintQueue.GetPrintCapabilities(dialog.PrintTicket);
                 var area = capabilities.PageImageableArea;
@@ -88,11 +78,9 @@ namespace CinemaAPP.Views
                     $"UIT Cinema - Don {ticket.TicketCode}");
             }
             catch (Exception ex) when (ex is PrintSystemException
-                or System.Windows.Xps.XpsException or InvalidOperationException
-                or Microsoft.Data.SqlClient.SqlException)
+                or System.Windows.Xps.XpsException or InvalidOperationException)
             {
-                MessageBox.Show(Window.GetWindow(this), "Không gửi được vé đến máy in. Hãy kiểm tra máy in và thử lại.",
-                    "In vé", MessageBoxButton.OK, MessageBoxImage.Warning);
+                vm.ReportPrintError();
             }
         }
 
