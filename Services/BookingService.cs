@@ -14,6 +14,13 @@ namespace CinemaAPP.Services
 
     public class BookingService
     {
+        private readonly IDataChangeNotifier notifier;
+
+        public BookingService(IDataChangeNotifier? notifier = null)
+        {
+            this.notifier = notifier ?? DataChangeNotifier.Default;
+        }
+
         public static decimal SeatPrice(decimal basePrice, SeatType type) =>
             decimal.Round(type == SeatType.Standard ? basePrice : basePrice * 1.2m, 4, MidpointRounding.AwayFromZero);
 
@@ -137,32 +144,6 @@ namespace CinemaAPP.Services
                 }
             }
             return items;
-        }
-
-        // Gom ghế thành từng hàng kèm lối đi và trạng thái đã bán (dùng chung cho cả Bán vé và Quản lý phòng).
-        public static List<SeatRowItem> BuildSeatRows(
-            IReadOnlyList<Seat> seats,
-            decimal basePrice,
-            IReadOnlySet<int>? soldSeatIds = null)
-        {
-            var items = BuildSeatItems(seats, basePrice);
-            var rows = new List<SeatRowItem>();
-            foreach (var group in items.GroupBy(s => s.RowLabel))
-            {
-                var row = new SeatRowItem { RowLabel = group.Key };
-                int lastNumber = seats.Where(s => s.RowLabel == group.Key).Max(s => s.SeatNumber);
-                foreach (var seat in group)
-                {
-                    int number = int.Parse(seat.NumberText.Split('-')[0], CultureInfo.InvariantCulture);
-                    if (lastNumber >= 6 && (number == 3 || number == lastNumber - 1))
-                        row.Seats.Add(SeatItem.Aisle());
-                    if (soldSeatIds != null)
-                        seat.IsSold = seat.SeatIDs.Any(soldSeatIds.Contains);
-                    row.Seats.Add(seat);
-                }
-                rows.Add(row);
-            }
-            return rows;
         }
 
         public BookingResult CreateBooking(int accountId, int showtimeId, int? customerId,
@@ -293,7 +274,7 @@ namespace CinemaAPP.Services
                 var printable = new PrintableTicket(show, age, fullName, method, customerId.HasValue, pointsUsed,
                     selected.Select(s => new TicketSeat(s.Label, s.Type, s.Price)).ToArray(), sale);
                 tx.Commit();
-                CinemaSync.NotifyBookingsChanged();
+                notifier.NotifyBookingsChanged();
                 return new BookingResult(sale, printable);
             }
             catch (SqlException ex) when (ex.Number is 2601 or 2627)
@@ -428,7 +409,7 @@ namespace CinemaAPP.Services
             cancel.Parameters.Add("@Booking", SqlDbType.Int).Value = bookingId;
             cancel.ExecuteNonQuery();
             tx.Commit();
-            CinemaSync.NotifyBookingsChanged();
+            notifier.NotifyBookingsChanged();
         }
     }
 }

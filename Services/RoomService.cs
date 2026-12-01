@@ -4,43 +4,21 @@ using System.Data;
 using CinemaAPP.Data;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
-using CinemaAPP.ViewModels;
 using Microsoft.Data.SqlClient;
 
 namespace CinemaAPP.Services
 {
-    public class RoomService
+    public class RoomService : IRoomService
     {
         private const int ForeignKeyViolation = 547;
         private const int UniqueViolation = 2627;
         private const int UniqueIndexViolation = 2601;
 
-        // Bảng chữ cái hàng ghế đồng bộ với seed.sql (bỏ chữ I để tránh nhầm với số 1).
-        private const string RowAlphabet = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
+        private readonly IDataChangeNotifier notifier;
 
-        public static string GetRowLabel(int zeroBasedIndex)
+        public RoomService(IDataChangeNotifier? notifier = null)
         {
-            if (zeroBasedIndex < 0 || zeroBasedIndex >= RowAlphabet.Length)
-                throw new ArgumentOutOfRangeException(nameof(zeroBasedIndex), "Số hàng ghế hợp lệ từ 1 đến 25 hàng (A - Z, bỏ I).");
-            return RowAlphabet[zeroBasedIndex].ToString();
-        }
-
-        // Phân loại ghế theo đúng quy ước của seed.sql & BackfillLegacyTestSeatTypes.sql:
-        // - Hàng cuối là Couple nếu có từ 4 hàng và số ghế mỗi hàng là số chẵn.
-        // - 3 hàng đầu (hoặc 4 hàng đầu với IMAX) là Standard, các hàng giữa là Vip.
-        public static string GetDefaultSeatType(string? roomType, int rowIndexZeroBased, int numRows, int seatsPerRow)
-        {
-            bool hasCoupleRow = numRows >= 4 && seatsPerRow >= 2 && seatsPerRow % 2 == 0;
-            if (hasCoupleRow && rowIndexZeroBased == numRows - 1)
-                return "Couple";
-
-            bool isImax = string.Equals(roomType?.Trim(), "IMAX", StringComparison.OrdinalIgnoreCase);
-            int maxStdRows = isImax ? 4 : 3;
-            int stdRows = numRows <= maxStdRows + (hasCoupleRow ? 1 : 0)
-                ? Math.Max(1, numRows - (hasCoupleRow ? 2 : 1))
-                : maxStdRows;
-
-            return rowIndexZeroBased < stdRows ? "Standard" : "Vip";
+            this.notifier = notifier ?? DataChangeNotifier.Default;
         }
 
         public List<Room> GetAll()
@@ -264,7 +242,7 @@ namespace CinemaAPP.Services
                 }
 
                 trans.Commit();
-                CinemaSync.NotifyRoomsChanged();
+                notifier.NotifyRoomsChanged();
             }
             catch (SqlException ex) when (ex.Number == UniqueViolation || ex.Number == UniqueIndexViolation)
             {
@@ -282,8 +260,8 @@ namespace CinemaAPP.Services
         {
             for (int r = 0; r < numRows; r++)
             {
-                string rowLabel = GetRowLabel(r);
-                string seatType = GetDefaultSeatType(roomType, r, numRows, seatsPerRow);
+                string rowLabel = SeatLayout.GetRowLabel(r);
+                string seatType = SeatLayout.GetDefaultSeatType(roomType, r, numRows, seatsPerRow);
                 for (int s = 1; s <= seatsPerRow; s++)
                 {
                     using var cmd = new SqlCommand(@"
@@ -325,7 +303,7 @@ namespace CinemaAPP.Services
                 delRoomCmd.ExecuteNonQuery();
 
                 trans.Commit();
-                CinemaSync.NotifyRoomsChanged();
+                notifier.NotifyRoomsChanged();
             }
             catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
             {
@@ -339,15 +317,15 @@ namespace CinemaAPP.Services
             }
         }
 
-        // Lấy sơ đồ ghế thật từ bảng SEAT kèm trạng thái đã bán của suất chiếu (đồng bộ 100% với màn Bán vé).
-        public List<SeatRowItem> GetSeatMap(int roomId, int? showtimeId = null)
+        // Trả dữ liệu ghế thuần Model và danh sách SeatID đã bán (tầng ViewModel tự dựng sơ đồ hiển thị).
+        public (List<Seat> Seats, HashSet<int> SoldSeatIds) GetSeatMap(int roomId, int? showtimeId = null)
         {
-            var bookingService = new BookingService();
+            var bookingService = new BookingService(notifier);
             var seats = bookingService.GetSeats(roomId);
-            HashSet<int>? soldIds = showtimeId.HasValue
+            var soldIds = showtimeId.HasValue
                 ? bookingService.GetSoldSeatIds(showtimeId.Value)
-                : null;
-            return BookingService.BuildSeatRows(seats, 0m, soldIds);
+                : new HashSet<int>();
+            return (seats, soldIds);
         }
     }
 }

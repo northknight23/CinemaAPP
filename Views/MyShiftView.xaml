@@ -9,9 +9,7 @@
              Language="vi-VN">
     <!-- Màn HÓA ĐƠN CA (chỉ Nhân viên). Hai tab: Hóa đơn trong ca | Chốt ca.
          Cùng bố cục với màn Giao dịch & Đối soát của Quản trị viên, nhưng chỉ có đơn của chính nhân viên trong ca hôm nay. -->
-    <UserControl.DataContext>
-        <vm:MyShiftViewModel/>
-    </UserControl.DataContext>
+    <!-- ViewModel được gán qua DataTemplate trong MainWindow -->
 
     <UserControl.Resources>
         <ResourceDictionary>
