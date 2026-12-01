@@ -143,9 +143,9 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10" Background="{StaticResource SuccessBgBrush}" Margin="0,0,10,0">
-                                <Path Data="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z M13 5v2 M13 17v2 M13 11v2"
-                                      Stroke="{StaticResource SuccessBrush}" StrokeThickness="1.8" Width="18" Height="18" Stretch="Uniform"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Path Data="{StaticResource IcTicket}"
+                                      Style="{StaticResource MgmtKpiIcon}"
+                                      Stroke="{DynamicResource SuccessBrush}"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">

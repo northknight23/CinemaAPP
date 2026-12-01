@@ -253,7 +253,7 @@
 
                 <!-- logo-->
    
-                <ContentControl Template ="{StaticResource LogoUITFull}" HorizontalAlignment="Left"/>
+                <ContentControl Template ="{StaticResource LogoUITFull}" HorizontalAlignment="Left" Foreground="White"/>
         
                 <!-- Tiêu đề + mô tả -->
                 <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="UpOnly" MaxWidth="680"

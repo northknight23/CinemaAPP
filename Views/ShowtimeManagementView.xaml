@@ -16,6 +16,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/CinemaAPP;component/Resources/SalesControls.xaml"/>
+                <ResourceDictionary Source="/CinemaAPP;component/Resources/ManagementStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Ô ngày trên dải chọn ngày -->
@@ -279,8 +280,9 @@
                 <Border Style="{StaticResource Card}" Margin="5,0" Padding="18,14">
                     <DockPanel>
                         <Border DockPanel.Dock="Right" Style="{StaticResource KpiIcon}" Background="{DynamicResource SuccessBgBrush}">
-                            <Path Data="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z M14 5v14"
-                                  Stroke="{DynamicResource SuccessBrush}" Style="{StaticResource KpiIconPath}"/>
+                            <Path Data="{StaticResource IcTicket}"
+                                  Style="{StaticResource MgmtKpiIcon}"
+                                  Stroke="{DynamicResource SuccessBrush}"/>
                         </Border>
                         <StackPanel>
                             <TextBlock Text="Đang mở bán vé" Style="{StaticResource KpiLabel}"/>

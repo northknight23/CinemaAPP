@@ -38,7 +38,7 @@
             <StackPanel Margin="12,10" TextElement.FontFamily="Consolas" TextElement.FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center">
               
 
-                    <ContentControl Template="{StaticResource LogoUITFull}" HorizontalAlignment="Center"/>
+                    <ContentControl Template="{StaticResource LogoUITFull}" HorizontalAlignment="Center" Foreground="{StaticResource TextBrush}"/>
                     <TextBlock Text="UIT CINEMA · Thủ Đức"
                            FontFamily="Segoe UI" FontSize="10" TextAlignment="Center" Margin="0,5,0,0"/>
                 <TextBlock Text="THẺ VÀO PHÒNG CHIẾU PHIM" FontSize="13" FontWeight="Bold"
