@@ -34,8 +34,8 @@
                     </Canvas>
                 </Canvas>
             </Viewbox>
-            <StackPanel Margin="18,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="UIT" FontSize="34" FontWeight="ExtraBold" Foreground="White"/>
+            <StackPanel Margin="18,0,0,0" VerticalAlignment="Center" TextElement.FontFamily="Segoe UI">
+                <TextBlock Text="UIT" FontSize="34" FontWeight="ExtraBold" Foreground="{TemplateBinding Foreground}"/>
                 <TextBlock Text="C I N E M A" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource LogoSubtextBrush}"/>
             </StackPanel>
         </StackPanel>
