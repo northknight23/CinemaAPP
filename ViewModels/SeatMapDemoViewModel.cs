@@ -551,10 +551,29 @@ namespace CinemaAPP.ViewModels
 
         private PrintableTicket CreateTicket(Booking? sale = null)
         {
+            if (sale != null)
+            {
+                var showFromDb = new ShowtimeOption
+                {
+                    ShowtimeID = CurrentShowtime.ShowtimeID,
+                    RoomID = CurrentShowtime.RoomID,
+                    StartTime = sale.ShowStart,
+                    BasePrice = CurrentShowtime.BasePrice,
+                    ShowFormat = sale.ShowFormat,
+                    AudioType = sale.AudioType,
+                    MovieTitle = sale.MovieTitle,
+                    DurationMin = sale.DurationMin,
+                    RoomName = sale.RoomName,
+                };
+                var paidSeats = sale.Seats.Select(s => new TicketSeat(s.Label, s.Type, s.Price)).ToArray();
+                return new PrintableTicket(showFromDb, sale.AgeRating, sale.StaffName,
+                    sale.PaymentMethod ?? Method, sale.CustomerID.HasValue, sale.PointsUsed, paidSeats, sale);
+            }
+
             string ageRating = Movies.FirstOrDefault(m => m.Showtimes.Contains(CurrentShowtime))?.AgeRating ?? "";
-            string staffName = sale?.StaffName ?? AppSession.CurrentUser?.FullName ?? "Quản trị viên";
+            string staffName = AppSession.CurrentUser?.FullName ?? "Quản trị viên";
             return new PrintableTicket(CurrentShowtime, ageRating, staffName, Method, IsMemberFound, PointsUsed,
-                SelectedSeats.Select(s => new TicketSeat(s.Label, s.Type, s.Price)).ToArray(), sale);
+                SelectedSeats.Select(s => new TicketSeat(s.Label, s.Type, s.Price)).ToArray(), null);
         }
 
         private void UpdatePoints()

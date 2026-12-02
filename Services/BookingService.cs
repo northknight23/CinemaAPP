@@ -134,7 +134,7 @@ namespace CinemaAPP.Services
                 // Khóa suất trong lúc tạo đơn: lịch không được đổi khi đang xác nhận giá và ghế.
                 using var showCmd = new SqlCommand(
                     @"SELECT s.RoomID,s.StartTime,s.BasePrice,s.ShowFormat,s.AudioType,m.Title,m.DurationMin,
-                             r.RoomName,SYSDATETIME(),m.MovieStatus
+                             m.Agerating,r.RoomName,SYSDATETIME(),m.MovieStatus
                       FROM SHOWTIME s WITH (UPDLOCK,HOLDLOCK) JOIN MOVIE m ON m.MovieID=s.MovieID
                       JOIN ROOM r ON r.RoomID=s.RoomID WHERE s.ShowtimeID=@ID", conn, tx);
                 showCmd.Parameters.Add("@ID", SqlDbType.Int).Value = showtimeId;
@@ -142,15 +142,16 @@ namespace CinemaAPP.Services
                 using (var reader = showCmd.ExecuteReader())
                 {
                     if (!reader.Read()) throw new InvalidOperationException("Suất chiếu không còn tồn tại. Hãy tải lại danh sách.");
-                    now = reader.GetDateTime(8);
-                    if (reader.GetDateTime(1) <= now || (!reader.IsDBNull(9) && reader.GetString(9) == "Ngừng chiếu"))
+                    now = reader.GetDateTime(9);
+                    if (reader.GetDateTime(1) <= now || (!reader.IsDBNull(10) && reader.GetString(10) == "Ngừng chiếu"))
                         throw new InvalidOperationException("Suất đã bắt đầu hoặc phim ngừng chiếu, không thể bán vé.");
                     show = new Showtime
                     {
                         ShowtimeID = showtimeId, RoomID = reader.GetInt32(0), StartTime = reader.GetDateTime(1),
                         BasePrice = reader.GetDecimal(2), ShowFormat = reader.IsDBNull(3) ? "" : reader.GetString(3),
                         AudioType = reader.IsDBNull(4) ? "" : reader.GetString(4), Title = reader.GetString(5),
-                        DurationMin = reader.GetInt32(6), RoomName = reader.GetString(7),
+                        DurationMin = reader.GetInt32(6), AgeRating = reader.IsDBNull(7) ? "" : reader.GetString(7),
+                        RoomName = reader.GetString(8),
                     };
                 }
                 using (var shiftCheck = new SqlCommand(
@@ -244,7 +245,10 @@ namespace CinemaAPP.Services
                     ShowStart = show.StartTime,
                     RoomName = show.RoomName,
                     ShowFormat = show.ShowFormat,
-                    Seats = selected.Select(s => new SoldSeat(s.Label, s.Type, s.SeatIDs.Count)).ToList(),
+                    AudioType = show.AudioType,
+                    DurationMin = show.DurationMin,
+                    AgeRating = show.AgeRating,
+                    Seats = selected.Select(s => new SoldSeat(s.Label, s.Type, s.SeatIDs.Count, s.Price)).ToList(),
                 };
                 tx.Commit();
                 CinemaSync.NotifyBookingsChanged();

@@ -5,7 +5,7 @@ using System.Text;
 
 namespace CinemaAPP.Models
 {
-    public record SoldSeat(string Label, SeatType Type, int Count = 1);
+    public record SoldSeat(string Label, SeatType Type, int Count = 1, decimal Price = 0);
     public enum BookingStatus { Paid, Cancelled }
     public enum PaymentMethod { Cash, Transfer, Card}
     public class Booking
@@ -37,6 +37,9 @@ namespace CinemaAPP.Models
         public DateTime ShowStart { get; set; }             // SHOWTIME.StartTime
         public string RoomName { get; set; } = "";          // ROOM.RoomName
         public string ShowFormat { get; set; } = "";        // SHOWTIME.ShowFormat
+        public string AudioType { get; set; } = "";         // SHOWTIME.AudioType
+        public int DurationMin { get; set; }                // MOVIE.DurationMin
+        public string AgeRating { get; set; } = "";         // MOVIE.Agerating
         public List<SoldSeat> Seats { get; set; } = new();  // các ghế của đơn
 
         public bool IsCancelled => BookingStatus == BookingStatus.Cancelled;
