@@ -6,12 +6,43 @@ namespace CinemaAPP.ViewModels
     public class ShowtimeOption : ObservableObject
     {
         public int ShowtimeID { get; init; }
-        public int RoomID { get; init; }
-        public decimal BasePrice { get; init; }
+        private int roomId;
+        public int RoomID { get => roomId; set => SetProperty(ref roomId, value); }
+        private decimal basePrice;
+        public decimal BasePrice { get => basePrice; set => SetProperty(ref basePrice, value); }
         public bool CanSell => StartTime > DateTime.Now && FreeSeats > 0;
-        public string MovieTitle { get; init; } = "";
-        public DateTime StartTime { get; init; }
-        public int DurationMin { get; init; }
+        private string movieTitle = "";
+        public string MovieTitle { get => movieTitle; set => SetProperty(ref movieTitle, value); }
+        private DateTime startTime;
+        public DateTime StartTime
+        {
+            get => startTime;
+            set
+            {
+                if (SetProperty(ref startTime, value))
+                {
+                    OnPropertyChanged(nameof(StartText));
+                    OnPropertyChanged(nameof(EndTime));
+                    OnPropertyChanged(nameof(TimeRange));
+                    OnPropertyChanged(nameof(CanSell));
+                    OnPropertyChanged(nameof(StatusBadge));
+                }
+            }
+        }
+        private int durationMin;
+        public int DurationMin
+        {
+            get => durationMin;
+            set
+            {
+                if (SetProperty(ref durationMin, value))
+                {
+                    OnPropertyChanged(nameof(EndTime));
+                    OnPropertyChanged(nameof(TimeRange));
+                    OnPropertyChanged(nameof(StatusBadge));
+                }
+            }
+        }
         private string roomName = "";
         public string RoomName
         {
@@ -22,8 +53,29 @@ namespace CinemaAPP.ViewModels
                     OnPropertyChanged(nameof(RoomFormat));
             }
         }
-        public string ShowFormat { get; init; } = "";   // 2D / 3D
-        public string AudioType { get; init; } = "";    // Phụ đề / Lồng tiếng
+        private string showFormat = "";   // 2D / 3D / IMAX
+        public string ShowFormat
+        {
+            get => showFormat;
+            set
+            {
+                if (SetProperty(ref showFormat, value))
+                {
+                    OnPropertyChanged(nameof(RoomFormat));
+                    OnPropertyChanged(nameof(FormatAudio));
+                }
+            }
+        }
+        private string audioType = "";    // Phụ đề / Lồng tiếng
+        public string AudioType
+        {
+            get => audioType;
+            set
+            {
+                if (SetProperty(ref audioType, value))
+                    OnPropertyChanged(nameof(FormatAudio));
+            }
+        }
 
         // Các SeatID thật đã có vé Active của suất này.
         public HashSet<int> SoldSeatIds { get; } = new HashSet<int>();
