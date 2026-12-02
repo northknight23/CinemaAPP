@@ -15,8 +15,8 @@ namespace CinemaAPP.ViewModels
         private readonly CustomerService customerService = new();
         private Customer? currentMember;
         public decimal StandardPrice => CurrentShowtime.BasePrice;
-        public decimal VipPrice => BookingService.SeatPrice(CurrentShowtime.BasePrice, SeatType.Vip);
-        public decimal CouplePrice => BookingService.SeatPrice(CurrentShowtime.BasePrice, SeatType.Couple) * 2;
+        public decimal VipPrice => SeatMapBuilder.SeatPrice(CurrentShowtime.BasePrice, SeatType.Vip);
+        public decimal CouplePrice => SeatMapBuilder.SeatPrice(CurrentShowtime.BasePrice, SeatType.Couple) * 2;
         public ObservableCollection<MovieShowtimes> Movies { get; } = new();
         public int ShowtimeCount => Movies.Sum(m => m.Showtimes.Count);
 
@@ -318,7 +318,7 @@ namespace CinemaAPP.ViewModels
                     {
                         // Cấu trúc ghế phòng chiếu vừa được Admin cập nhật -> dựng lại sơ đồ ghế
                         Rows.Clear();
-                        var rebuilt = BookingService.BuildSeatRows(latestSeats, CurrentShowtime.BasePrice, latestSoldIds);
+                        var rebuilt = SeatMapBuilder.BuildSeatRows(latestSeats, CurrentShowtime.BasePrice, latestSoldIds);
                         foreach (var row in rebuilt) Rows.Add(row);
                         TotalSeats = latestSeats.Count;
                         OnPropertyChanged(nameof(TotalSeats));
@@ -393,7 +393,7 @@ namespace CinemaAPP.ViewModels
             Rows.Clear();
             var seats = bookingService.GetSeats(CurrentShowtime.RoomID);
             var sold = bookingService.GetSoldSeatIds(CurrentShowtime.ShowtimeID);
-            var rows = BookingService.BuildSeatRows(seats, CurrentShowtime.BasePrice, sold);
+            var rows = SeatMapBuilder.BuildSeatRows(seats, CurrentShowtime.BasePrice, sold);
             foreach (var row in rows) Rows.Add(row);
             TotalSeats = seats.Count;
             CurrentShowtime.FreeSeats = rows.SelectMany(r => r.Seats).Where(s => !s.IsAisle && !s.IsSold).Sum(s => s.SeatIDs.Count);
