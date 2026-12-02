@@ -1,7 +1,9 @@
 using System.Data;
+using System.Globalization;
 using CinemaAPP.Data;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
+using CinemaAPP.ViewModels;
 using Microsoft.Data.SqlClient;
 
 namespace CinemaAPP.Services
@@ -10,8 +12,6 @@ namespace CinemaAPP.Services
 
     public class BookingService
     {
-        private sealed record SeatUnit(IReadOnlyList<int> SeatIDs, string Label, SeatType Type, decimal Price);
-
         public static decimal SeatPrice(decimal basePrice, SeatType type) =>
             decimal.Round(type == SeatType.Standard ? basePrice : basePrice * 1.2m, 4, MidpointRounding.AwayFromZero);
 
@@ -105,10 +105,9 @@ namespace CinemaAPP.Services
             return (int)cmd.ExecuteScalar()! == 1;
         }
 
-        // Gom ghế vật lý thành từng đơn vị bán (ghế đôi = 2 ghế liền kề lẻ-chẵn) để xác thực giá và cặp ghế trước khi lưu DB.
-        private static List<SeatUnit> GroupSeatUnits(IEnumerable<Seat> source, decimal basePrice)
+        public static List<SeatItem> BuildSeatItems(IEnumerable<Seat> source, decimal basePrice)
         {
-            var units = new List<SeatUnit>();
+            var items = new List<SeatItem>();
             foreach (var row in source.GroupBy(s => s.RowLabel).OrderBy(g => g.Key))
             {
                 var seats = row.OrderBy(s => s.SeatNumber).ToArray();
@@ -125,11 +124,40 @@ namespace CinemaAPP.Services
                         ids.Add(seats[++i].SeatID);
                         number += "-" + seats[i].SeatNumber;
                     }
-                    units.Add(new SeatUnit(ids, seat.RowLabel + number, seat.SeatType,
-                        SeatPrice(basePrice, seat.SeatType) * ids.Count));
+                    items.Add(new SeatItem
+                    {
+                        SeatID = seat.SeatID, SeatIDs = ids, RowLabel = seat.RowLabel, NumberText = number,
+                        Type = seat.SeatType, Price = SeatPrice(basePrice, seat.SeatType) * ids.Count,
+                    });
                 }
             }
-            return units;
+            return items;
+        }
+
+        // Gom ghế thành từng hàng kèm lối đi và trạng thái đã bán (dùng chung cho cả Bán vé và Quản lý phòng).
+        public static List<SeatRowItem> BuildSeatRows(
+            IReadOnlyList<Seat> seats,
+            decimal basePrice,
+            IReadOnlySet<int>? soldSeatIds = null)
+        {
+            var items = BuildSeatItems(seats, basePrice);
+            var rows = new List<SeatRowItem>();
+            foreach (var group in items.GroupBy(s => s.RowLabel))
+            {
+                var row = new SeatRowItem { RowLabel = group.Key };
+                int lastNumber = seats.Where(s => s.RowLabel == group.Key).Max(s => s.SeatNumber);
+                foreach (var seat in group)
+                {
+                    int number = int.Parse(seat.NumberText.Split('-')[0], CultureInfo.InvariantCulture);
+                    if (lastNumber >= 6 && (number == 3 || number == lastNumber - 1))
+                        row.Seats.Add(SeatItem.Aisle());
+                    if (soldSeatIds != null)
+                        seat.IsSold = seat.SeatIDs.Any(soldSeatIds.Contains);
+                    row.Seats.Add(seat);
+                }
+                rows.Add(row);
+            }
+            return rows;
         }
 
         public Booking CreateBooking(int accountId, int showtimeId, int? customerId,
@@ -276,6 +304,35 @@ namespace CinemaAPP.Services
                 throw new InvalidOperationException("Có ghế vừa được bán ở quầy khác. Vui lòng tải lại sơ đồ và chọn lại.", ex);
             }
             // Dispose transaction tự rollback nếu chưa Commit, kể cả lỗi khi thêm một trong nhiều vé.
+        }
+
+        private sealed record SeatUnit(IReadOnlyList<int> SeatIDs, string Label, SeatType Type, decimal Price);
+
+        // Gom ghế vật lý thành từng đơn vị bán (ghế đôi = 2 ghế liền kề lẻ-chẵn) để xác thực giá và cặp ghế trước khi lưu DB.
+        private static List<SeatUnit> GroupSeatUnits(IEnumerable<Seat> source, decimal basePrice)
+        {
+            var units = new List<SeatUnit>();
+            foreach (var row in source.GroupBy(s => s.RowLabel).OrderBy(g => g.Key))
+            {
+                var seats = row.OrderBy(s => s.SeatNumber).ToArray();
+                for (int i = 0; i < seats.Length; i++)
+                {
+                    var seat = seats[i];
+                    var ids = new List<int> { seat.SeatID };
+                    string number = seat.SeatNumber.ToString();
+                    if (seat.SeatType == SeatType.Couple)
+                    {
+                        if (seat.SeatNumber % 2 != 1 || i + 1 >= seats.Length
+                            || seats[i + 1].SeatType != SeatType.Couple || seats[i + 1].SeatNumber != seat.SeatNumber + 1)
+                            throw new InvalidOperationException($"Ghế đôi hàng {seat.RowLabel} chưa có cặp hợp lệ.");
+                        ids.Add(seats[++i].SeatID);
+                        number += "-" + seats[i].SeatNumber;
+                    }
+                    units.Add(new SeatUnit(ids, seat.RowLabel + number, seat.SeatType,
+                        SeatPrice(basePrice, seat.SeatType) * ids.Count));
+                }
+            }
+            return units;
         }
 
         public List<Booking> GetSales(DateTime from, DateTime to)

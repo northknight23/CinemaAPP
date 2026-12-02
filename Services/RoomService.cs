@@ -4,6 +4,7 @@ using System.Data;
 using CinemaAPP.Data;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
+using CinemaAPP.ViewModels;
 using Microsoft.Data.SqlClient;
 
 namespace CinemaAPP.Services
@@ -338,15 +339,15 @@ namespace CinemaAPP.Services
             }
         }
 
-        // Lấy dữ liệu ghế thuần từ bảng SEAT kèm tập SeatID đã bán của suất chiếu (ViewModel tự dựng thành hàng ghế hiển thị).
-        public (List<Seat> Seats, HashSet<int>? SoldSeatIds) GetSeatData(int roomId, int? showtimeId = null)
+        // Lấy sơ đồ ghế thật từ bảng SEAT kèm trạng thái đã bán của suất chiếu (đồng bộ 100% với màn Bán vé).
+        public List<SeatRowItem> GetSeatMap(int roomId, int? showtimeId = null)
         {
             var bookingService = new BookingService();
             var seats = bookingService.GetSeats(roomId);
             HashSet<int>? soldIds = showtimeId.HasValue
                 ? bookingService.GetSoldSeatIds(showtimeId.Value)
                 : null;
-            return (seats, soldIds);
+            return BookingService.BuildSeatRows(seats, 0m, soldIds);
         }
     }
 }

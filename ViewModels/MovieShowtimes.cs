@@ -22,7 +22,7 @@ namespace CinemaAPP.ViewModels
         public bool IsCurrent { get => isCurrent; set => SetProperty(ref isCurrent, value); }
 
         // Gom danh sách Model Showtime thuần từ Service thành các nhóm phim + thẻ suất chiếu hiển thị ở cột trái POS.
-        public static List<MovieShowtimes> GroupFrom(IEnumerable<Showtime> showtimes)
+        public static List<MovieShowtimes> GroupFrom(IEnumerable<Models.Showtime> showtimes)
         {
             var movies = new Dictionary<int, MovieShowtimes>();
             foreach (var s in showtimes)

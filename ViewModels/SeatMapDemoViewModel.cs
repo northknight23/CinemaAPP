@@ -318,7 +318,7 @@ namespace CinemaAPP.ViewModels
                     {
                         // Cấu trúc ghế phòng chiếu vừa được Admin cập nhật -> dựng lại sơ đồ ghế
                         Rows.Clear();
-                        var rebuilt = SeatRowItem.BuildRows(latestSeats, CurrentShowtime.BasePrice, latestSoldIds);
+                        var rebuilt = BookingService.BuildSeatRows(latestSeats, CurrentShowtime.BasePrice, latestSoldIds);
                         foreach (var row in rebuilt) Rows.Add(row);
                         TotalSeats = latestSeats.Count;
                         OnPropertyChanged(nameof(TotalSeats));
@@ -393,7 +393,7 @@ namespace CinemaAPP.ViewModels
             Rows.Clear();
             var seats = bookingService.GetSeats(CurrentShowtime.RoomID);
             var sold = bookingService.GetSoldSeatIds(CurrentShowtime.ShowtimeID);
-            var rows = SeatRowItem.BuildRows(seats, CurrentShowtime.BasePrice, sold);
+            var rows = BookingService.BuildSeatRows(seats, CurrentShowtime.BasePrice, sold);
             foreach (var row in rows) Rows.Add(row);
             TotalSeats = seats.Count;
             CurrentShowtime.FreeSeats = rows.SelectMany(r => r.Seats).Where(s => !s.IsAisle && !s.IsSold).Sum(s => s.SeatIDs.Count);
