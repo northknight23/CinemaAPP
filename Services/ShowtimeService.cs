@@ -41,13 +41,183 @@ namespace CinemaAPP.Services
         // excludeShowtimeId dùng khi SỬA một suất (không so với chính nó).
         public Showtime? FindOverlap(int roomId, DateTime start, int durationMin, int excludeShowtimeId = 0)
         {
-            DateTime end = start.AddMinutes(durationMin + CleaningMinutes);
             using SqlConnection conn = Db.Open();
+            return FindOverlapCore(conn, null, roomId, start, durationMin, excludeShowtimeId);
+        }
+
+        // Đếm lại vé ngay trước khi sửa / hủy: quầy khác có thể vừa bán.
+        public int CountSoldSeats(int showtimeId)
+        {
+            using SqlConnection conn = Db.Open();
+            return CountSoldSeatsCore(conn, null, showtimeId);
+        }
+
+        // Thêm suất nguyên tử: khóa phòng (UPDLOCK, HOLDLOCK), kiểm tra phim / giờ / trùng lịch và ghi trong cùng transaction Serializable.
+        public int Add(Showtime s)
+        {
+            using SqlConnection conn = Db.Open();
+            using SqlTransaction tx = conn.BeginTransaction(IsolationLevel.Serializable);
+            try
+            {
+                string roomType = LockRoom(conn, tx, s.RoomID);
+                if (s.ShowFormat.Equals("IMAX", StringComparison.OrdinalIgnoreCase)
+                    && !roomType.Equals("IMAX", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Định dạng IMAX chỉ chiếu được ở phòng IMAX.");
+
+                var (durationMin, movieStatus, serverNow) = ReadMovieAndNow(conn, tx, s.MovieID);
+                if (durationMin <= 0)
+                    throw new InvalidOperationException("Phim chưa có thời lượng, cập nhật ở mục Phim trước.");
+                if (movieStatus == "Ngừng chiếu")
+                    throw new InvalidOperationException("Phim đã ngừng chiếu, không xếp thêm suất.");
+                if (s.StartTime <= serverNow)
+                    throw new InvalidOperationException("Giờ bắt đầu đã qua, chọn giờ muộn hơn.");
+
+                Showtime? clash = FindOverlapCore(conn, tx, s.RoomID, s.StartTime, durationMin, excludeShowtimeId: 0);
+                if (clash != null)
+                    throw new ShowtimeOverlapException(clash);
+
+                using var cmd = new SqlCommand(
+                    @"INSERT INTO SHOWTIME (MovieID, RoomID, StartTime, ShowFormat, AudioType, BasePrice)
+                      VALUES (@MovieID, @RoomID, @StartTime, @ShowFormat, @AudioType, @BasePrice);
+                      SELECT CAST(SCOPE_IDENTITY() AS INT);", conn, tx);
+                AddFields(cmd, s);
+                s.ShowtimeID = (int)cmd.ExecuteScalar()!;
+                tx.Commit();
+                return s.ShowtimeID;
+            }
+            catch
+            {
+                try { tx.Rollback(); } catch { }
+                throw;
+            }
+        }
+
+        // Cập nhật suất nguyên tử: khóa phòng đích + khóa suất hiện tại, kiểm tra chưa chiếu / chưa bán vé / không trùng giờ rồi UPDATE.
+        public void Update(Showtime s)
+        {
+            using SqlConnection conn = Db.Open();
+            using SqlTransaction tx = conn.BeginTransaction(IsolationLevel.Serializable);
+            try
+            {
+                string roomType = LockRoom(conn, tx, s.RoomID);
+                if (s.ShowFormat.Equals("IMAX", StringComparison.OrdinalIgnoreCase)
+                    && !roomType.Equals("IMAX", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Định dạng IMAX chỉ chiếu được ở phòng IMAX.");
+
+                DateTime oldStart, serverNow;
+                using (var showCmd = new SqlCommand(
+                    @"SELECT StartTime, SYSDATETIME() FROM SHOWTIME WITH (UPDLOCK, HOLDLOCK) WHERE ShowtimeID = @ID", conn, tx))
+                {
+                    showCmd.Parameters.Add("@ID", SqlDbType.Int).Value = s.ShowtimeID;
+                    using SqlDataReader rd = showCmd.ExecuteReader();
+                    if (!rd.Read())
+                        throw new InvalidOperationException("Suất chiếu không còn tồn tại.");
+                    oldStart = rd.GetDateTime(0);
+                    serverNow = rd.GetDateTime(1);
+                }
+                if (oldStart <= serverNow)
+                    throw new InvalidOperationException("Suất đã bắt đầu nên không sửa được nữa.");
+
+                int sold = CountSoldSeatsCore(conn, tx, s.ShowtimeID);
+                if (sold > 0)
+                    throw new InvalidOperationException($"Suất vừa có {sold} vé được bán nên không sửa được nữa.");
+
+                var (durationMin, _, _) = ReadMovieAndNow(conn, tx, s.MovieID);
+                if (durationMin <= 0)
+                    throw new InvalidOperationException("Phim chưa có thời lượng, cập nhật ở mục Phim trước.");
+                if (s.StartTime <= serverNow)
+                    throw new InvalidOperationException("Giờ bắt đầu đã qua, chọn giờ muộn hơn.");
+
+                Showtime? clash = FindOverlapCore(conn, tx, s.RoomID, s.StartTime, durationMin, excludeShowtimeId: s.ShowtimeID);
+                if (clash != null)
+                    throw new ShowtimeOverlapException(clash);
+
+                using var cmd = new SqlCommand(
+                    @"UPDATE SHOWTIME SET MovieID = @MovieID, RoomID = @RoomID, StartTime = @StartTime,
+                             ShowFormat = @ShowFormat, AudioType = @AudioType, BasePrice = @BasePrice
+                      WHERE ShowtimeID = @ID", conn, tx);
+                AddFields(cmd, s);
+                cmd.Parameters.Add("@ID", SqlDbType.Int).Value = s.ShowtimeID;
+                cmd.ExecuteNonQuery();
+                tx.Commit();
+            }
+            catch
+            {
+                try { tx.Rollback(); } catch { }
+                throw;
+            }
+        }
+
+        // Hủy suất nguyên tử: khóa suất, kiểm tra chưa bắt đầu và chưa có vé Active rồi mới xóa.
+        // Nếu vẫn còn TICKET lịch sử (đơn đã hủy) thì FK sẽ báo SqlException 547 để ViewModel xử lý.
+        public void Delete(int showtimeId)
+        {
+            using SqlConnection conn = Db.Open();
+            using SqlTransaction tx = conn.BeginTransaction(IsolationLevel.Serializable);
+            try
+            {
+                DateTime startTime, serverNow;
+                using (var showCmd = new SqlCommand(
+                    @"SELECT StartTime, SYSDATETIME() FROM SHOWTIME WITH (UPDLOCK, HOLDLOCK) WHERE ShowtimeID = @ID", conn, tx))
+                {
+                    showCmd.Parameters.Add("@ID", SqlDbType.Int).Value = showtimeId;
+                    using SqlDataReader rd = showCmd.ExecuteReader();
+                    if (!rd.Read())
+                        throw new InvalidOperationException("Suất chiếu không còn tồn tại.");
+                    startTime = rd.GetDateTime(0);
+                    serverNow = rd.GetDateTime(1);
+                }
+                if (startTime <= serverNow)
+                    throw new InvalidOperationException("Suất đã bắt đầu nên không hủy được (giữ lại để đối soát).");
+
+                int sold = CountSoldSeatsCore(conn, tx, showtimeId);
+                if (sold > 0)
+                    throw new InvalidOperationException($"Suất vừa có {sold} vé được bán nên không hủy được.");
+
+                using var cmd = new SqlCommand("DELETE FROM SHOWTIME WHERE ShowtimeID = @ID", conn, tx);
+                cmd.Parameters.Add("@ID", SqlDbType.Int).Value = showtimeId;
+                cmd.ExecuteNonQuery();
+                tx.Commit();
+            }
+            catch
+            {
+                try { tx.Rollback(); } catch { }
+                throw;
+            }
+        }
+
+        private static string LockRoom(SqlConnection conn, SqlTransaction tx, int roomId)
+        {
+            using var cmd = new SqlCommand(
+                "SELECT ISNULL(RoomType, N'') FROM ROOM WITH (UPDLOCK, HOLDLOCK) WHERE RoomID = @RoomID", conn, tx);
+            cmd.Parameters.Add("@RoomID", SqlDbType.Int).Value = roomId;
+            object? result = cmd.ExecuteScalar();
+            if (result == null || result == DBNull.Value)
+                throw new InvalidOperationException("Phòng chiếu không còn tồn tại.");
+            return Convert.ToString(result) ?? "";
+        }
+
+        private static (int DurationMin, string MovieStatus, DateTime ServerNow) ReadMovieAndNow(
+            SqlConnection conn, SqlTransaction tx, int movieId)
+        {
+            using var cmd = new SqlCommand(
+                "SELECT DurationMin, ISNULL(MovieStatus, N''), SYSDATETIME() FROM MOVIE WHERE MovieID = @MovieID", conn, tx);
+            cmd.Parameters.Add("@MovieID", SqlDbType.Int).Value = movieId;
+            using SqlDataReader rd = cmd.ExecuteReader();
+            if (!rd.Read())
+                throw new InvalidOperationException("Phim không còn tồn tại.");
+            return (rd.GetInt32(0), rd.GetString(1), rd.GetDateTime(2));
+        }
+
+        private static Showtime? FindOverlapCore(
+            SqlConnection conn, SqlTransaction? tx, int roomId, DateTime start, int durationMin, int excludeShowtimeId)
+        {
+            DateTime end = start.AddMinutes(durationMin + CleaningMinutes);
             using var cmd = new SqlCommand(
                 SelectSql + @" WHERE s.RoomID = @RoomID AND s.ShowtimeID <> @ExcludeID
                                  AND @Start < DATEADD(MINUTE, m.DurationMin + @Clean, s.StartTime)
                                  AND s.StartTime < @End
-                               ORDER BY s.StartTime", conn);
+                               ORDER BY s.StartTime", conn, tx);
             cmd.Parameters.Add("@RoomID", SqlDbType.Int).Value = roomId;
             cmd.Parameters.Add("@ExcludeID", SqlDbType.Int).Value = excludeShowtimeId;
             cmd.Parameters.Add("@Start", SqlDbType.DateTime2).Value = start;
@@ -56,49 +226,16 @@ namespace CinemaAPP.Services
             return Read(cmd).FirstOrDefault();
         }
 
-        // Đếm lại vé ngay trước khi sửa / hủy: quầy khác có thể vừa bán.
-        public int CountSoldSeats(int showtimeId)
+        private static int CountSoldSeatsCore(SqlConnection conn, SqlTransaction? tx, int showtimeId)
         {
-            using SqlConnection conn = Db.Open();
             using var cmd = new SqlCommand(
-                @"SELECT COUNT(*) FROM TICKET tk JOIN BOOKING b ON b.BookingID = tk.BookingID
-                  WHERE tk.ShowtimeID = @ID AND ISNULL(b.BookingStatus, '') <> @Cancelled", conn);
+                @"SELECT COUNT(*) FROM TICKET tk "
+                + (tx == null ? "" : "WITH (HOLDLOCK) ")
+                + @"JOIN BOOKING b ON b.BookingID = tk.BookingID
+                  WHERE tk.ShowtimeID = @ID AND ISNULL(b.BookingStatus, '') <> @Cancelled", conn, tx);
             cmd.Parameters.Add("@ID", SqlDbType.Int).Value = showtimeId;
             cmd.Parameters.Add("@Cancelled", SqlDbType.NVarChar, 20).Value = BookingStatus.Cancelled.ToString();
             return Convert.ToInt32(cmd.ExecuteScalar());
-        }
-
-        public int Add(Showtime s)
-        {
-            using SqlConnection conn = Db.Open();
-            using var cmd = new SqlCommand(
-                @"INSERT INTO SHOWTIME (MovieID, RoomID, StartTime, ShowFormat, AudioType, BasePrice)
-                  VALUES (@MovieID, @RoomID, @StartTime, @ShowFormat, @AudioType, @BasePrice);
-                  SELECT CAST(SCOPE_IDENTITY() AS INT);", conn);
-            AddFields(cmd, s);
-            s.ShowtimeID = (int)cmd.ExecuteScalar();
-            return s.ShowtimeID;
-        }
-
-        public void Update(Showtime s)
-        {
-            using SqlConnection conn = Db.Open();
-            using var cmd = new SqlCommand(
-                @"UPDATE SHOWTIME SET MovieID = @MovieID, RoomID = @RoomID, StartTime = @StartTime,
-                         ShowFormat = @ShowFormat, AudioType = @AudioType, BasePrice = @BasePrice
-                  WHERE ShowtimeID = @ID", conn);
-            AddFields(cmd, s);
-            cmd.Parameters.Add("@ID", SqlDbType.Int).Value = s.ShowtimeID;
-            cmd.ExecuteNonQuery();
-        }
-
-        // Suất đã bán vé thì TICKET còn tham chiếu → SqlException 547, ViewModel báo lỗi.
-        public void Delete(int showtimeId)
-        {
-            using SqlConnection conn = Db.Open();
-            using var cmd = new SqlCommand("DELETE FROM SHOWTIME WHERE ShowtimeID = @ID", conn);
-            cmd.Parameters.Add("@ID", SqlDbType.Int).Value = showtimeId;
-            cmd.ExecuteNonQuery();
         }
 
         public List<RoomOption> GetRooms()
@@ -154,6 +291,18 @@ namespace CinemaAPP.Services
                 });
             }
             return list;
+        }
+    }
+
+    // Suất chiếu mới / cập nhật bị trùng khung giờ với một suất khác trong cùng phòng.
+    public sealed class ShowtimeOverlapException : InvalidOperationException
+    {
+        public Showtime Clash { get; }
+
+        public ShowtimeOverlapException(Showtime clash)
+            : base($"Phòng đã có suất {clash.Title} ({clash.StartTime:HH:mm} – {clash.EndTime.AddMinutes(ShowtimeService.CleaningMinutes):HH:mm}).")
+        {
+            Clash = clash;
         }
     }
 

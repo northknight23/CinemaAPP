@@ -1,5 +1,4 @@
 using System.Data;
-using System.Globalization;
 using CinemaAPP.Data;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
@@ -9,15 +8,13 @@ using Microsoft.Data.SqlClient;
 namespace CinemaAPP.Services
 {
     public record SeatQuote(int SeatID, decimal Price);
-    public record BookingResult(Booking Sale, PrintableTicket Ticket);
-
 
     public class BookingService
     {
         public static decimal SeatPrice(decimal basePrice, SeatType type) =>
             decimal.Round(type == SeatType.Standard ? basePrice : basePrice * 1.2m, 4, MidpointRounding.AwayFromZero);
 
-        public List<MovieShowtimes> GetTodayShowtimes()
+        public List<Showtime> GetTodayShowtimes()
         {
             using var conn = Db.Open();
             using var cmd = new SqlCommand(
@@ -31,32 +28,29 @@ namespace CinemaAPP.Services
                     AND ISNULL(m.MovieStatus,N'')<>N'Ngừng chiếu'
                   ORDER BY m.Title,s.StartTime", conn);
             using var reader = cmd.ExecuteReader();
-            var movies = new Dictionary<int, MovieShowtimes>();
+            var showtimes = new List<Showtime>();
             while (reader.Read())
             {
-                int movieId = reader.GetInt32(6);
-                if (!movies.TryGetValue(movieId, out var movie))
+                showtimes.Add(new Showtime
                 {
-                    movie = new MovieShowtimes
-                    {
-                        Title = reader.GetString(7), DurationMin = reader.GetInt32(8),
-                        AgeRating = reader.IsDBNull(9) ? "" : reader.GetString(9),
-                        Genre = reader.IsDBNull(10) ? "" : reader.GetString(10),
-                        PosterPath = reader.IsDBNull(11) ? null : reader.GetString(11),
-                    };
-                    movies.Add(movieId, movie);
-                }
-                movie.Showtimes.Add(new ShowtimeOption
-                {
-                    ShowtimeID = reader.GetInt32(0), RoomID = reader.GetInt32(1),
-                    StartTime = reader.GetDateTime(2), BasePrice = reader.GetDecimal(3),
+                    ShowtimeID = reader.GetInt32(0),
+                    RoomID = reader.GetInt32(1),
+                    StartTime = reader.GetDateTime(2),
+                    BasePrice = reader.GetDecimal(3),
                     ShowFormat = reader.IsDBNull(4) ? "" : reader.GetString(4),
                     AudioType = reader.IsDBNull(5) ? "" : reader.GetString(5),
-                    MovieTitle = movie.Title, DurationMin = movie.DurationMin, RoomName = reader.GetString(12),
-                    FreeSeats = Math.Max(0, reader.GetInt32(13) - reader.GetInt32(14)),
+                    MovieID = reader.GetInt32(6),
+                    Title = reader.GetString(7),
+                    DurationMin = reader.GetInt32(8),
+                    AgeRating = reader.IsDBNull(9) ? "" : reader.GetString(9),
+                    Genre = reader.IsDBNull(10) ? "" : reader.GetString(10),
+                    PosterPath = reader.IsDBNull(11) ? null : reader.GetString(11),
+                    RoomName = reader.GetString(12),
+                    TotalSeats = reader.GetInt32(13),
+                    SoldSeats = reader.GetInt32(14),
                 });
             }
-            return movies.Values.ToList();
+            return showtimes;
         }
 
         public List<Seat> GetSeats(int roomId)
@@ -110,62 +104,14 @@ namespace CinemaAPP.Services
             return (int)cmd.ExecuteScalar()! == 1;
         }
 
-        public static List<SeatItem> BuildSeatItems(IEnumerable<Seat> source, decimal basePrice)
-        {
-            var items = new List<SeatItem>();
-            foreach (var row in source.GroupBy(s => s.RowLabel).OrderBy(g => g.Key))
-            {
-                var seats = row.OrderBy(s => s.SeatNumber).ToArray();
-                for (int i = 0; i < seats.Length; i++)
-                {
-                    var seat = seats[i];
-                    var ids = new List<int> { seat.SeatID };
-                    string number = seat.SeatNumber.ToString();
-                    if (seat.SeatType == SeatType.Couple)
-                    {
-                        if (seat.SeatNumber % 2 != 1 || i + 1 >= seats.Length
-                            || seats[i + 1].SeatType != SeatType.Couple || seats[i + 1].SeatNumber != seat.SeatNumber + 1)
-                            throw new InvalidOperationException($"Ghế đôi hàng {seat.RowLabel} chưa có cặp hợp lệ.");
-                        ids.Add(seats[++i].SeatID);
-                        number += "-" + seats[i].SeatNumber;
-                    }
-                    items.Add(new SeatItem
-                    {
-                        SeatID = seat.SeatID, SeatIDs = ids, RowLabel = seat.RowLabel, NumberText = number,
-                        Type = seat.SeatType, Price = SeatPrice(basePrice, seat.SeatType) * ids.Count,
-                    });
-                }
-            }
-            return items;
-        }
-
-        // Gom ghế thành từng hàng kèm lối đi và trạng thái đã bán (dùng chung cho cả Bán vé và Quản lý phòng).
+        // Tạm giữ chuyển tiếp cho RoomService / RoomManagementViewModel trên master; xóa cùng using CinemaAPP.ViewModels sau khi B merge PR #52.
         public static List<SeatRowItem> BuildSeatRows(
             IReadOnlyList<Seat> seats,
             decimal basePrice,
-            IReadOnlySet<int>? soldSeatIds = null)
-        {
-            var items = BuildSeatItems(seats, basePrice);
-            var rows = new List<SeatRowItem>();
-            foreach (var group in items.GroupBy(s => s.RowLabel))
-            {
-                var row = new SeatRowItem { RowLabel = group.Key };
-                int lastNumber = seats.Where(s => s.RowLabel == group.Key).Max(s => s.SeatNumber);
-                foreach (var seat in group)
-                {
-                    int number = int.Parse(seat.NumberText.Split('-')[0], CultureInfo.InvariantCulture);
-                    if (lastNumber >= 6 && (number == 3 || number == lastNumber - 1))
-                        row.Seats.Add(SeatItem.Aisle());
-                    if (soldSeatIds != null)
-                        seat.IsSold = seat.SeatIDs.Any(soldSeatIds.Contains);
-                    row.Seats.Add(seat);
-                }
-                rows.Add(row);
-            }
-            return rows;
-        }
+            IReadOnlySet<int>? soldSeatIds = null) =>
+            SeatMapBuilder.BuildSeatRows(seats, basePrice, soldSeatIds);
 
-        public BookingResult CreateBooking(int accountId, int showtimeId, int? customerId,
+        public Booking CreateBooking(int accountId, int showtimeId, int? customerId,
             PaymentMethod method, decimal cashGiven, int pointsUsed, IReadOnlyList<SeatQuote> requestedSeats)
         {
             if (!Enum.IsDefined(method) || pointsUsed < 0 || requestedSeats.Count == 0
@@ -192,25 +138,36 @@ namespace CinemaAPP.Services
                       FROM SHOWTIME s WITH (UPDLOCK,HOLDLOCK) JOIN MOVIE m ON m.MovieID=s.MovieID
                       JOIN ROOM r ON r.RoomID=s.RoomID WHERE s.ShowtimeID=@ID", conn, tx);
                 showCmd.Parameters.Add("@ID", SqlDbType.Int).Value = showtimeId;
-                ShowtimeOption show; string age; DateTime now;
+                Showtime show; DateTime now;
                 using (var reader = showCmd.ExecuteReader())
                 {
                     if (!reader.Read()) throw new InvalidOperationException("Suất chiếu không còn tồn tại. Hãy tải lại danh sách.");
                     now = reader.GetDateTime(9);
                     if (reader.GetDateTime(1) <= now || (!reader.IsDBNull(10) && reader.GetString(10) == "Ngừng chiếu"))
                         throw new InvalidOperationException("Suất đã bắt đầu hoặc phim ngừng chiếu, không thể bán vé.");
-                    show = new ShowtimeOption
+                    show = new Showtime
                     {
                         ShowtimeID = showtimeId, RoomID = reader.GetInt32(0), StartTime = reader.GetDateTime(1),
                         BasePrice = reader.GetDecimal(2), ShowFormat = reader.IsDBNull(3) ? "" : reader.GetString(3),
-                        AudioType = reader.IsDBNull(4) ? "" : reader.GetString(4), MovieTitle = reader.GetString(5),
-                        DurationMin = reader.GetInt32(6), RoomName = reader.GetString(8),
+                        AudioType = reader.IsDBNull(4) ? "" : reader.GetString(4), Title = reader.GetString(5),
+                        DurationMin = reader.GetInt32(6), AgeRating = reader.IsDBNull(7) ? "" : reader.GetString(7),
+                        RoomName = reader.GetString(8),
                     };
-                    age = reader.IsDBNull(7) ? "" : reader.GetString(7);
+                }
+                using (var shiftCheck = new SqlCommand(
+                    @"IF OBJECT_ID('dbo.SHIFT_HANDOVER', 'U') IS NOT NULL
+                          SELECT COUNT(*) FROM SHIFT_HANDOVER WITH (HOLDLOCK)
+                          WHERE ShiftDate = @Date AND AccountID = @Account
+                      ELSE SELECT 0", conn, tx))
+                {
+                    shiftCheck.Parameters.Add("@Date", SqlDbType.Date).Value = now.Date;
+                    shiftCheck.Parameters.Add("@Account", SqlDbType.Int).Value = accountId;
+                    if (Convert.ToInt32(shiftCheck.ExecuteScalar()) > 0)
+                        throw new InvalidOperationException("Ca hôm nay đã chốt hoặc đã bàn giao nên không thể bán thêm vé.");
                 }
                 var physical = ReadSeats(conn, tx, show.RoomID);
                 var requested = requestedSeats.ToDictionary(s => s.SeatID);
-                var selected = BuildSeatItems(physical, show.BasePrice)
+                var selected = GroupSeatUnits(physical, show.BasePrice)
                     .Where(s => s.SeatIDs.Any(requested.ContainsKey)).ToList();
                 if (selected.Sum(s => s.SeatIDs.Count) != requested.Count
                     || selected.Any(s => s.SeatIDs.Any(id => !requested.ContainsKey(id)
@@ -284,23 +241,53 @@ namespace CinemaAPP.Services
                     StaffName = fullName,
                     CustomerName = customerName,
                     CustomerPhone = phone,
-                    MovieTitle = show.MovieTitle,
+                    MovieTitle = show.Title,
                     ShowStart = show.StartTime,
                     RoomName = show.RoomName,
                     ShowFormat = show.ShowFormat,
-                    Seats = selected.Select(s => new SoldSeat(s.Label, s.Type, s.SeatIDs.Count)).ToList(),
+                    AudioType = show.AudioType,
+                    DurationMin = show.DurationMin,
+                    AgeRating = show.AgeRating,
+                    Seats = selected.Select(s => new SoldSeat(s.Label, s.Type, s.SeatIDs.Count, s.Price)).ToList(),
                 };
-                var printable = new PrintableTicket(show, age, fullName, method, customerId.HasValue, pointsUsed,
-                    selected.Select(s => new TicketSeat(s.Label, s.Type, s.Price)).ToArray(), sale);
                 tx.Commit();
                 CinemaSync.NotifyBookingsChanged();
-                return new BookingResult(sale, printable);
+                return sale;
             }
             catch (SqlException ex) when (ex.Number is 2601 or 2627)
             {
                 throw new InvalidOperationException("Có ghế vừa được bán ở quầy khác. Vui lòng tải lại sơ đồ và chọn lại.", ex);
             }
             // Dispose transaction tự rollback nếu chưa Commit, kể cả lỗi khi thêm một trong nhiều vé.
+        }
+
+        private sealed record SeatUnit(IReadOnlyList<int> SeatIDs, string Label, SeatType Type, decimal Price);
+
+        // Gom ghế vật lý thành từng đơn vị bán (ghế đôi = 2 ghế liền kề lẻ-chẵn) để xác thực giá và cặp ghế trước khi lưu DB.
+        private static List<SeatUnit> GroupSeatUnits(IEnumerable<Seat> source, decimal basePrice)
+        {
+            var units = new List<SeatUnit>();
+            foreach (var row in source.GroupBy(s => s.RowLabel).OrderBy(g => g.Key))
+            {
+                var seats = row.OrderBy(s => s.SeatNumber).ToArray();
+                for (int i = 0; i < seats.Length; i++)
+                {
+                    var seat = seats[i];
+                    var ids = new List<int> { seat.SeatID };
+                    string number = seat.SeatNumber.ToString();
+                    if (seat.SeatType == SeatType.Couple)
+                    {
+                        if (seat.SeatNumber % 2 != 1 || i + 1 >= seats.Length
+                            || seats[i + 1].SeatType != SeatType.Couple || seats[i + 1].SeatNumber != seat.SeatNumber + 1)
+                            throw new InvalidOperationException($"Ghế đôi hàng {seat.RowLabel} chưa có cặp hợp lệ.");
+                        ids.Add(seats[++i].SeatID);
+                        number += "-" + seats[i].SeatNumber;
+                    }
+                    units.Add(new SeatUnit(ids, seat.RowLabel + number, seat.SeatType,
+                        SeatPrice(basePrice, seat.SeatType) * ids.Count));
+                }
+            }
+            return units;
         }
 
         public List<Booking> GetSales(DateTime from, DateTime to)

@@ -486,23 +486,6 @@ namespace CinemaAPP.ViewModels
 
             try
             {
-                Showtime? clash = service.FindOverlap(formRoom.RoomID, start, movie.DurationMin, editingId);
-                if (clash != null)
-                {
-                    var slots = GetDay(start.Date).Where(s => s.RoomID == formRoom.RoomID && s.ShowtimeID != editingId).Append(clash).ToList();
-                    DateTime? free = FindFreeStart(slots, start, movie.DurationMin);
-                    FormError = $"{formRoom.RoomName} đã có suất {ShowtimeRow.CodeOf(clash.ShowtimeID)} · {clash.Title} "
-                              + $"{clash.StartTime:HH:mm} – {clash.EndTime.AddMinutes(Clean):HH:mm} (đã gồm dọn phòng)."
-                              + (free is DateTime f ? $" Giờ trống gần nhất: {f:HH:mm}." : "");
-                    return;
-                }
-
-                if (editingId != 0)
-                {
-                    int sold = service.CountSoldSeats(editingId);
-                    if (sold > 0) { FormError = $"Suất vừa có {sold} vé được bán nên không sửa được nữa."; return; }
-                }
-
                 var show = new Showtime
                 {
                     ShowtimeID = editingId, MovieID = movie.MovieID, RoomID = formRoom.RoomID, StartTime = start,
@@ -517,6 +500,19 @@ namespace CinemaAPP.ViewModels
                 LoadWeek();
                 ShowMessage($"Đã {(isNew ? "thêm" : "cập nhật")} suất {ShowtimeRow.CodeOf(show.ShowtimeID)}: {movie.Title}, "
                           + $"{formRoom.RoomName}, {start:HH:mm} ngày {start:dd/MM/yyyy}.", false);
+            }
+            catch (ShowtimeOverlapException ex)
+            {
+                Showtime clash = ex.Clash;
+                var slots = GetDay(start.Date).Where(s => s.RoomID == formRoom.RoomID && s.ShowtimeID != editingId).Append(clash).ToList();
+                DateTime? free = FindFreeStart(slots, start, movie.DurationMin);
+                FormError = $"{formRoom.RoomName} đã có suất {ShowtimeRow.CodeOf(clash.ShowtimeID)} · {clash.Title} "
+                          + $"{clash.StartTime:HH:mm} – {clash.EndTime.AddMinutes(Clean):HH:mm} (đã gồm dọn phòng)."
+                          + (free is DateTime f ? $" Giờ trống gần nhất: {f:HH:mm}." : "");
+            }
+            catch (InvalidOperationException ex)
+            {
+                FormError = ex.Message;
             }
             catch (Exception ex)
             {
@@ -564,6 +560,10 @@ namespace CinemaAPP.ViewModels
                 service.Delete(row.Data.ShowtimeID);
                 LoadWeek();
                 ShowMessage($"Đã hủy suất {row.Code}: {row.Title}, {row.RoomName}, {row.StartText} ngày {row.Data.StartTime:dd/MM/yyyy}.", false);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ShowMessage(ex.Message, true);
             }
             catch (SqlException ex) when (ex.Number == 547)
             {
