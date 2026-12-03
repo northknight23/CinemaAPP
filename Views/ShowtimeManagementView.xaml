@@ -368,7 +368,7 @@
                         </Grid>
                     </Border>
                     <Grid>
-                        <ListBox Style="{StaticResource Table}" Margin="10,6" ItemsSource="{Binding Showtimes}" SelectionChanged="ListBox_SelectionChanged">
+                        <ListBox Style="{StaticResource Table}" Margin="10,6" ItemsSource="{Binding Showtimes}">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource RowItem}">
                                     <Setter Property="Padding" Value="9,10"/>
