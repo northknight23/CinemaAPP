@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="CinemaAPP.Views.TransactionsView"
+<UserControl x:Class="CinemaAPP.Views.TransactionsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -9,9 +9,7 @@
              Language="vi-VN">
     <!-- Màn GIAO DỊCH & ĐỐI SOÁT (chỉ Quản trị viên). Hai tab: Lịch sử giao dịch | Đối soát cuối ca.
          Màn tự tạo ViewModel giống SeatMapDemoView, MainWindow chỉ cần new TransactionsView(). -->
-    <UserControl.DataContext>
-        <vm:TransactionsViewModel/>
-    </UserControl.DataContext>
+    <!-- ViewModel được gán qua DataTemplate trong MainWindow -->
 
     <UserControl.Resources>
         <!-- Style dùng chung với màn Hóa đơn ca (màu lấy từ Resources/Styles.xaml) -->

@@ -8,9 +8,7 @@
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="860"
              FontFamily="Segoe UI" FontSize="14" Language="vi-VN"
              Foreground="{StaticResource TextBrush}" Background="{StaticResource PageBrush}">
-    <UserControl.DataContext>
-        <vm:CustomerManagementViewModel/>
-    </UserControl.DataContext>
+    <!-- ViewModel được gán qua DataTemplate trong MainWindow -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

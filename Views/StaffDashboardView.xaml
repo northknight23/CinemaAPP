@@ -9,9 +9,7 @@
              Foreground="{StaticResource TextBrush}" Background="{StaticResource PageBrush}">
     <!-- Màn Tổng quan của Nhân viên (Figma: dashboard-for-staff).
          Icon: Resources/Icon_Logo.xaml · Style: Resources/ManagementStyles.xaml · Màu: Resources/Styles.xaml -->
-    <UserControl.DataContext>
-        <vm:StaffDashboardViewModel/>
-    </UserControl.DataContext>
+    <!-- ViewModel được gán qua DataTemplate trong MainWindow -->
 
     <UserControl.Resources>
         <ResourceDictionary>

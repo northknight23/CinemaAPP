@@ -3,8 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Markup;
-using System.Windows.Threading;
-using CinemaAPP.Helpers;
 using CinemaAPP.ViewModels;
 
 namespace CinemaAPP.Views
@@ -16,45 +14,25 @@ namespace CinemaAPP.Views
             InitializeComponent();
 
             // ViewModel kiểm tra đơn xong thì nhờ View mở hộp thoại in
-            if (DataContext is SeatMapDemoViewModel viewModel)
-                viewModel.PrintRequested += (_, ticket) => PrintTicket(viewModel, ticket);
+            DataContextChanged += (_, e) =>
+            {
+                if (e.OldValue is SeatMapDemoViewModel oldVm)
+                    oldVm.PrintRequested -= OnPrintRequested;
+                if (e.NewValue is SeatMapDemoViewModel newVm)
+                    newVm.PrintRequested += OnPrintRequested;
+            };
 
-            int tickCount = 0;
-            var availabilityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            void RefreshAvailability()
-            {
-                if (DataContext is SeatMapDemoViewModel vm)
-                    vm.RefreshShowtimeAvailability();
-            }
-            availabilityTimer.Tick += async (_, _) =>
-            {
-                RefreshAvailability();
-                tickCount++;
-                if (tickCount % 3 == 0 && DataContext is SeatMapDemoViewModel vm)
-                    await vm.SyncFromDatabaseAsync();
-            };
-            Loaded += (_, _) =>
-            {
-                CinemaSync.RoomsChanged += OnExternalDataChanged;
-                CinemaSync.BookingsChanged += OnExternalDataChanged;
-                RefreshAvailability();
-                availabilityTimer.Start();
-            };
-            Unloaded += (_, _) =>
-            {
-                availabilityTimer.Stop();
-                CinemaSync.RoomsChanged -= OnExternalDataChanged;
-                CinemaSync.BookingsChanged -= OnExternalDataChanged;
-            };
+            if (DataContext is SeatMapDemoViewModel initialVm)
+                initialVm.PrintRequested += OnPrintRequested;
+
+            Loaded += (_, _) => (DataContext as SeatMapDemoViewModel)?.Activate();
+            Unloaded += (_, _) => (DataContext as SeatMapDemoViewModel)?.Deactivate();
         }
 
-        private void OnExternalDataChanged()
+        private void OnPrintRequested(object? sender, PrintableTicket ticket)
         {
-            Dispatcher.BeginInvoke(async () =>
-            {
-                if (DataContext is SeatMapDemoViewModel vm)
-                    await vm.SyncFromDatabaseAsync();
-            });
+            if (sender is SeatMapDemoViewModel vm)
+                PrintTicket(vm, ticket);
         }
 
         // Chỉ lo phần giao diện in: hộp thoại máy in, khổ giấy, dựng trang
@@ -64,7 +42,8 @@ namespace CinemaAPP.Views
             {
                 var dialog = new PrintDialog();
                 if (dialog.ShowDialog() != true) return;
-                if (!vm.IsStillPaid(ticket)) return;   // đơn bị hủy trong lúc chọn máy in
+                // Phòng trường hợp đơn bị hủy ngay trong lúc nhân viên đang chọn máy in
+                if (!vm.IsStillPaid(ticket)) return;
 
                 var capabilities = dialog.PrintQueue.GetPrintCapabilities(dialog.PrintTicket);
                 var area = capabilities.PageImageableArea;
@@ -80,7 +59,8 @@ namespace CinemaAPP.Views
             catch (Exception ex) when (ex is PrintSystemException
                 or System.Windows.Xps.XpsException or InvalidOperationException)
             {
-                vm.ReportPrintError();
+                MessageBox.Show(Window.GetWindow(this), "Không gửi được vé đến máy in. Hãy kiểm tra máy in và thử lại.",
+                    "In vé", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

@@ -1,24 +1,36 @@
 using System;
 using System.Collections.Generic;
-using System.Windows;
 using System.Windows.Input;
-using System.Windows.Threading;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
+using CinemaAPP.Services;
 
 namespace CinemaAPP.ViewModels
 {
-    public sealed class MainViewModel : ObservableObject
+    public class MainViewModel : ObservableObject
     {
-        private readonly DispatcherTimer timer;
-        private readonly Func<string, bool, object?>? viewFactory;
-        private readonly Dictionary<string, object> cachedViews = new();
+        private readonly ISessionService sessionService;
+        private readonly IWindowService windowService;
+        private readonly IAppTimer clockTimer;
+        private readonly Func<string, bool, ObservableObject?>? pageFactory;
+        private readonly Dictionary<string, ObservableObject> cachedPages = new();
+
+        private string currentPageId = "";
         private string currentTime = "";
         private string currentDate = "";
-        private string currentPageId = "Overview";
-        private bool isAdmin = true;
-        private object? currentView;
+        private bool isAdmin;
+        private ObservableObject? currentPage;
         private bool isLogoutConfirmOpen;
+
+        public bool IsAdmin => isAdmin;
+
+        public string UserFullName => sessionService.CurrentUser?.FullName ?? "";
+
+        public string UserRoleSubtext => sessionService.CurrentUser != null
+            ? $"{sessionService.CurrentUser.RoleText} · {sessionService.CurrentUser.Username}"
+            : "";
+
+        public string UserInitials => sessionService.CurrentUser?.Initials ?? "";
 
         public string CurrentTime
         {
@@ -31,38 +43,6 @@ namespace CinemaAPP.ViewModels
             get => currentDate;
             private set => SetProperty(ref currentDate, value);
         }
-
-        public bool IsAdmin
-        {
-            get => isAdmin;
-            set
-            {
-                if (SetProperty(ref isAdmin, value))
-                {
-                    OnPropertyChanged(nameof(AdminVisibility));
-                    OnPropertyChanged(nameof(StaffVisibility));
-                    OnPropertyChanged(nameof(UserFullName));
-                    OnPropertyChanged(nameof(UserRoleSubtext));
-                    OnPropertyChanged(nameof(UserInitials));
-                    OnPropertyChanged(nameof(PageHeaderTitle));
-                }
-            }
-        }
-
-        public Visibility AdminVisibility => IsAdmin ? Visibility.Visible : Visibility.Collapsed;
-        // Mục chỉ nhân viên thấy (Bán vé): Quản trị viên không bán vé, chỉ xem Giao dịch & Đối soát
-        public Visibility StaffVisibility => IsAdmin ? Visibility.Collapsed : Visibility.Visible;
-
-        public string UserFullName => AppSession.CurrentUser?.FullName 
-            ?? (IsAdmin ? "Quản trị viên" : "Nguyễn Văn An");
-
-        public string UserRoleSubtext => AppSession.CurrentUser != null
-            ? $"{AppSession.CurrentUser.RoleText} · {AppSession.CurrentUser.Username}"
-            : (IsAdmin ? "Quản trị · admin" : "Nhân viên · nv01");
-
-        public string UserInitials => AppSession.CurrentUser != null
-            ? AppSession.CurrentUser.Initials
-            : (IsAdmin ? "QV" : "NA");
 
         public string CurrentPageId
         {
@@ -128,10 +108,10 @@ namespace CinemaAPP.ViewModels
             _ => "UIT Cinema"
         };
 
-        public object? CurrentView
+        public ObservableObject? CurrentPage
         {
-            get => currentView;
-            set => SetProperty(ref currentView, value);
+            get => currentPage;
+            set => SetProperty(ref currentPage, value);
         }
 
         public bool IsLogoutConfirmOpen
@@ -140,28 +120,24 @@ namespace CinemaAPP.ViewModels
             set => SetProperty(ref isLogoutConfirmOpen, value);
         }
 
-        public event EventHandler? LogoutRequested;
-
         // ================= Lệnh =================
         public ICommand SelectPageCommand { get; }
         public ICommand LogoutCommand { get; }
         public ICommand ConfirmLogoutCommand { get; }
         public ICommand CancelLogoutCommand { get; }
 
-        public MainViewModel() : this(null) { }
-
-        public MainViewModel(Func<string, bool, object?>? pageViewFactory)
+        public MainViewModel(
+            ISessionService sessionService,
+            IWindowService windowService,
+            ITimerFactory timerFactory,
+            Func<string, bool, ObservableObject?>? pageViewModelFactory)
         {
-            viewFactory = pageViewFactory;
+            this.sessionService = sessionService ?? throw new ArgumentNullException(nameof(sessionService));
+            this.windowService = windowService ?? throw new ArgumentNullException(nameof(windowService));
+            if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
+            pageFactory = pageViewModelFactory;
 
-            if (AppSession.CurrentUser != null)
-            {
-                isAdmin = AppSession.IsAdmin;
-            }
-            else
-            {
-                isAdmin = true; // Mặc định Quản lý (Admin) để hiển thị đầy đủ khung
-            }
+            isAdmin = this.sessionService.CurrentUser != null && this.sessionService.IsAdmin;
 
             SelectPageCommand = new RelayCommand(p =>
             {
@@ -184,24 +160,50 @@ namespace CinemaAPP.ViewModels
             ConfirmLogoutCommand = new RelayCommand(_ =>
             {
                 IsLogoutConfirmOpen = false;
-                timer?.Stop();
-                cachedViews.Clear();
-                AppSession.Logout();
-                LogoutRequested?.Invoke(this, EventArgs.Empty);
+                Shutdown();
+                this.sessionService.Logout();
+                this.windowService.LogoutToLogin();
             });
 
             // Đồng hồ thời gian thực
             UpdateClock();
-            timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            timer.Tick += (s, e) => UpdateClock();
-            timer.Start();
+            clockTimer = timerFactory.Create(TimeSpan.FromSeconds(1));
+            clockTimer.Tick += (_, _) => UpdateClock();
+            clockTimer.Start();
 
-            // Mặc định ở màn Tổng quan
+            // Mặc định ở màn Tổng quan khi đã có phiên đăng nhập hợp lệ
             NavigateTo("Overview");
+        }
+
+        public void StopTimer()
+        {
+            clockTimer.Stop();
+        }
+
+        public void Shutdown()
+        {
+            StopTimer();
+            if (CurrentPage is IActivatable active)
+                active.Deactivate();
+
+            foreach (var page in cachedPages.Values)
+            {
+                if (!ReferenceEquals(page, CurrentPage) && page is IActivatable activatable)
+                    activatable.Deactivate();
+            }
+
+            cachedPages.Clear();
         }
 
         private void NavigateTo(string pageId)
         {
+            if (sessionService.CurrentUser == null)
+            {
+                CurrentPageId = "";
+                CurrentPage = null;
+                return;
+            }
+
             // Kiểm tra phân quyền đầy đủ theo vai trò
             if (!IsAdmin && pageId is "Transactions" or "Movies" or "Rooms" or "Showtimes" or "Accounts" or "Revenue")
             {
@@ -213,24 +215,27 @@ namespace CinemaAPP.ViewModels
             }
 
             // Bấm lại đúng tab đang mở thì giữ nguyên màn hiện tại (tránh làm mới mất dữ liệu đang nhập)
-            if (pageId == CurrentPageId && CurrentView != null)
+            if (pageId == CurrentPageId && CurrentPage != null)
                 return;
+
+            if (CurrentPage is IActivatable previous)
+                previous.Deactivate();
 
             CurrentPageId = pageId;
 
             // Giữ trạng thái màn Bán vé (Tickets) khi nhân viên chuyển tab sang xem ca/khách rồi quay lại
             if (pageId == "Tickets")
             {
-                if (!cachedViews.TryGetValue(pageId, out var ticketsView) && viewFactory != null)
+                if (!cachedPages.TryGetValue(pageId, out var ticketsPage) && pageFactory != null)
                 {
-                    ticketsView = viewFactory(pageId, IsAdmin)!;
-                    if (ticketsView != null) cachedViews[pageId] = ticketsView;
+                    ticketsPage = pageFactory(pageId, IsAdmin);
+                    if (ticketsPage != null) cachedPages[pageId] = ticketsPage;
                 }
-                CurrentView = ticketsView;
+                CurrentPage = ticketsPage;
                 return;
             }
 
-            CurrentView = viewFactory?.Invoke(pageId, IsAdmin);
+            CurrentPage = pageFactory?.Invoke(pageId, IsAdmin);
         }
 
         private void UpdateClock()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -12,9 +13,11 @@ namespace CinemaAPP.ViewModels
 {
     public class MovieManagementViewModel : ObservableObject
     {
-        private readonly MovieService service = new();
+        private readonly IMovieService service;
+        private readonly IDialogService dialogService;
         private List<Movie> allMovies = new();
         private bool isBusy;
+        private long dataVersion;
 
         private string searchText = "";
         public string SearchText
@@ -195,13 +198,17 @@ namespace CinemaAPP.ViewModels
         public ICommand DeleteMovieCommand { get; }
         public ICommand ConfirmDeleteCommand { get; }
         public ICommand CancelDeleteCommand { get; }
+        public ICommand PickPosterCommand { get; }
         public ICommand SaveCommand { get; }
         public ICommand CancelCommand { get; }
         public ICommand ReloadCommand { get; }
         public ICommand DismissBannerCommand { get; }
 
-        public MovieManagementViewModel()
+        public MovieManagementViewModel(IMovieService service, IDialogService dialogService)
         {
+            this.service = service ?? throw new ArgumentNullException(nameof(service));
+            this.dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+
             SetFilterCommand = new RelayCommand(p =>
             {
                 if (p is string st)
@@ -225,26 +232,54 @@ namespace CinemaAPP.ViewModels
                 }
             });
 
-            ConfirmDeleteCommand = new RelayCommand(async _ => await ConfirmDeleteAsync());
+            ConfirmDeleteCommand = new AsyncRelayCommand(_ => ConfirmDeleteAsync());
             CancelDeleteCommand = new RelayCommand(_ =>
             {
                 IsDeleteConfirmOpen = false;
                 MovieToDelete = null;
             });
 
-            SaveCommand = new RelayCommand(async _ => await SaveMovieAsync());
+            PickPosterCommand = new RelayCommand(_ => PickPoster());
+            SaveCommand = new AsyncRelayCommand(_ => SaveMovieAsync());
             CancelCommand = new RelayCommand(_ => IsEditorOpen = false);
-            ReloadCommand = new RelayCommand(async _ => await LoadDataAsync());
+            ReloadCommand = new AsyncRelayCommand(_ => LoadDataAsync());
             DismissBannerCommand = new RelayCommand(_ => BannerMessage = "");
 
             _ = LoadDataAsync();
         }
 
+        private static string? FindAssetsPostersDirectory()
+        {
+            var dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+            for (int i = 0; i < 4 && dir != null; i++, dir = dir.Parent)
+            {
+                string candidate = Path.Combine(dir.FullName, "Assets", "Posters");
+                if (Directory.Exists(candidate))
+                    return candidate;
+            }
+            return null;
+        }
+
+        private void PickPoster()
+        {
+            string? picked = dialogService.PickImageFile(FindAssetsPostersDirectory());
+            if (string.IsNullOrWhiteSpace(picked)) return;
+
+            string dir = Path.GetDirectoryName(picked) ?? "";
+            FormPosterPath = dir.EndsWith(Path.Combine("Assets", "Posters"), StringComparison.OrdinalIgnoreCase)
+                ? Path.GetFileName(picked)
+                : picked;
+        }
+
         public async Task LoadDataAsync()
         {
+            long versionSnapshot = dataVersion;
             try
             {
                 var loaded = await Task.Run(() => service.GetAll());
+                if (versionSnapshot != dataVersion)
+                    return;
+
                 allMovies = loaded;
                 UpdateCounts();
                 ApplyFilter();
@@ -253,6 +288,9 @@ namespace CinemaAPP.ViewModels
             }
             catch (Exception ex)
             {
+                if (versionSnapshot != dataVersion)
+                    return;
+
                 allMovies = new List<Movie>();
                 UpdateCounts();
                 ApplyFilter();
@@ -344,9 +382,15 @@ namespace CinemaAPP.ViewModels
             DurationError = "";
             EditorError = "";
 
-            if (string.IsNullOrWhiteSpace(FormTitle))
+            string title = FormTitle.Trim();
+            if (string.IsNullOrEmpty(title))
             {
                 TitleError = "Vui lòng nhập tên phim.";
+                return;
+            }
+            if (title.Length > 200)
+            {
+                TitleError = "Tên phim tối đa 200 ký tự.";
                 return;
             }
 
@@ -356,23 +400,45 @@ namespace CinemaAPP.ViewModels
                 return;
             }
 
+            string genre = FormGenre.Trim();
+            if (genre.Length > 50)
+            {
+                EditorError = "Thể loại tối đa 50 ký tự.";
+                return;
+            }
+
+            string? posterPath = string.IsNullOrWhiteSpace(FormPosterPath) ? null : FormPosterPath.Trim();
+            if (posterPath != null && posterPath.Length > 260)
+            {
+                EditorError = "Đường dẫn poster tối đa 260 ký tự.";
+                return;
+            }
+
+            string? description = string.IsNullOrWhiteSpace(FormDescription) ? null : FormDescription.Trim();
+            if (description != null && description.Length > 1000)
+            {
+                EditorError = "Mô tả phim tối đa 1000 ký tự.";
+                return;
+            }
+
             var candidate = new Movie
             {
                 MovieID = editingMovie?.MovieID ?? 0,
-                Title = FormTitle.Trim(),
-                Genre = FormGenre.Trim(),
+                Title = title,
+                Genre = genre,
                 DurationMin = duration,
                 AgeRating = FormAgeRating,
                 MovieStatus = FormMovieStatus,
                 ReleaseDate = FormReleaseDate,
-                MovieDescription = string.IsNullOrWhiteSpace(FormDescription) ? null : FormDescription.Trim(),
-                PosterPath = string.IsNullOrWhiteSpace(FormPosterPath) ? null : FormPosterPath.Trim()
+                MovieDescription = description,
+                PosterPath = posterPath
             };
 
             isBusy = true;
             try
             {
                 await Task.Run(() => service.Save(candidate));
+                dataVersion++;
 
                 if (editingMovie == null)
                 {
@@ -415,6 +481,7 @@ namespace CinemaAPP.ViewModels
             try
             {
                 await Task.Run(() => service.Delete(target.MovieID));
+                dataVersion++;
                 allMovies.Remove(target);
                 UpdateCounts();
                 ApplyFilter();
