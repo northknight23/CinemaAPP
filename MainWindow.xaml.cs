@@ -10,7 +10,7 @@ namespace CinemaAPP
             InitializeComponent();
             var vm = App.CreateMainViewModel();
             DataContext = vm;
-            Closed += (_, _) => vm.StopTimer();
+            Closed += (_, _) => vm.Shutdown();
         }
     }
 }

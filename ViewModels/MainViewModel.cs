@@ -160,8 +160,7 @@ namespace CinemaAPP.ViewModels
             ConfirmLogoutCommand = new RelayCommand(_ =>
             {
                 IsLogoutConfirmOpen = false;
-                StopTimer();
-                cachedPages.Clear();
+                Shutdown();
                 this.sessionService.Logout();
                 this.windowService.LogoutToLogin();
             });
@@ -179,6 +178,21 @@ namespace CinemaAPP.ViewModels
         public void StopTimer()
         {
             clockTimer.Stop();
+        }
+
+        public void Shutdown()
+        {
+            StopTimer();
+            if (CurrentPage is IActivatable active)
+                active.Deactivate();
+
+            foreach (var page in cachedPages.Values)
+            {
+                if (!ReferenceEquals(page, CurrentPage) && page is IActivatable activatable)
+                    activatable.Deactivate();
+            }
+
+            cachedPages.Clear();
         }
 
         private void NavigateTo(string pageId)
@@ -203,6 +217,9 @@ namespace CinemaAPP.ViewModels
             // Bấm lại đúng tab đang mở thì giữ nguyên màn hiện tại (tránh làm mới mất dữ liệu đang nhập)
             if (pageId == CurrentPageId && CurrentPage != null)
                 return;
+
+            if (CurrentPage is IActivatable previous)
+                previous.Deactivate();
 
             CurrentPageId = pageId;
 

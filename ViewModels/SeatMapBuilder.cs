@@ -10,40 +10,19 @@ namespace CinemaAPP.ViewModels
     /// </summary>
     public static class SeatMapBuilder
     {
-        public static decimal SeatPrice(decimal basePrice, SeatType type) =>
-            decimal.Round(type == SeatType.Standard ? basePrice : basePrice * 1.2m, 4, MidpointRounding.AwayFromZero);
-
         public static List<SeatItem> BuildSeatItems(IEnumerable<Seat> source, decimal basePrice)
         {
-            var items = new List<SeatItem>();
-            foreach (var row in source.GroupBy(s => s.RowLabel).OrderBy(g => g.Key))
-            {
-                var seats = row.OrderBy(s => s.SeatNumber).ToArray();
-                for (int i = 0; i < seats.Length; i++)
+            return SeatLayout.GroupSeatUnits(source, basePrice)
+                .Select(unit => new SeatItem
                 {
-                    var seat = seats[i];
-                    var ids = new List<int> { seat.SeatID };
-                    string number = seat.SeatNumber.ToString();
-                    if (seat.SeatType == SeatType.Couple)
-                    {
-                        if (seat.SeatNumber % 2 != 1 || i + 1 >= seats.Length
-                            || seats[i + 1].SeatType != SeatType.Couple || seats[i + 1].SeatNumber != seat.SeatNumber + 1)
-                            throw new InvalidOperationException($"Ghế đôi hàng {seat.RowLabel} chưa có cặp hợp lệ.");
-                        ids.Add(seats[++i].SeatID);
-                        number += "-" + seats[i].SeatNumber;
-                    }
-                    items.Add(new SeatItem
-                    {
-                        SeatID = seat.SeatID,
-                        SeatIDs = ids,
-                        RowLabel = seat.RowLabel,
-                        NumberText = number,
-                        Type = seat.SeatType,
-                        Price = SeatPrice(basePrice, seat.SeatType) * ids.Count,
-                    });
-                }
-            }
-            return items;
+                    SeatID = unit.SeatIDs[0],
+                    SeatIDs = unit.SeatIDs,
+                    RowLabel = unit.RowLabel,
+                    NumberText = unit.NumberText,
+                    Type = unit.Type,
+                    Price = unit.TotalPrice,
+                })
+                .ToList();
         }
 
         public static List<SeatRowItem> BuildSeatRows(

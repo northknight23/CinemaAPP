@@ -11,7 +11,7 @@ using CinemaAPP.Services;
 
 namespace CinemaAPP.ViewModels
 {
-    public class RoomManagementViewModel : ObservableObject
+    public class RoomManagementViewModel : ObservableObject, IActivatable
     {
         private readonly IRoomService _roomService;
         private readonly IDataChangeNotifier _dataNotifier;
@@ -23,6 +23,8 @@ namespace CinemaAPP.ViewModels
         private bool _isRefreshing;
         private bool _isBusy;
         private bool _suppressShowtimeReload;
+        private long _roomsLoadVersion;
+        private long _seatMapVersion;
 
         private string _searchText = "";
         private string _filterType = "All";
@@ -336,7 +338,8 @@ namespace CinemaAPP.ViewModels
             {
                 if (SetProperty(ref _selectedRoomShowtime, value) && !_suppressShowtimeReload && SelectedRoom != null)
                 {
-                    _ = LoadSeatMapForRoomAsync(SelectedRoom, value?.ShowtimeID);
+                    long version = ++_seatMapVersion;
+                    _ = LoadSeatMapForRoomAsync(SelectedRoom, value?.ShowtimeID, version);
                 }
             }
         }
@@ -429,7 +432,11 @@ namespace CinemaAPP.ViewModels
             ViewSeatMapCommand = new AsyncRelayCommand(p =>
                 p is Room room ? OpenSeatMapModalAsync(room) : Task.CompletedTask);
 
-            CloseSeatMapCommand = new RelayCommand(_ => IsSeatMapOpen = false);
+            CloseSeatMapCommand = new RelayCommand(_ =>
+            {
+                _seatMapVersion++;
+                IsSeatMapOpen = false;
+            });
             ReloadCommand = new AsyncRelayCommand(_ => LoadRoomsAsync());
             DismissBannerCommand = new RelayCommand(_ => BannerMessage = "");
 
@@ -471,19 +478,32 @@ namespace CinemaAPP.ViewModels
 
         private async Task LoadRoomsAsync()
         {
+            long version = ++_roomsLoadVersion;
+            _isRefreshing = true;
             try
             {
                 var loaded = await Task.Run(() => _roomService.GetAll());
+                if (version != _roomsLoadVersion)
+                    return;
+
                 ApplyLatestRooms(loaded);
                 if (IsMessageError)
                     BannerMessage = "";
             }
             catch (Exception ex)
             {
+                if (version != _roomsLoadVersion)
+                    return;
+
                 _allRooms = new List<Room>();
                 UpdateKpis();
                 ApplyFilter();
                 ShowBannerMessage("Không tải được danh sách phòng chiếu từ SQL Server: " + ex.Message, isError: true);
+            }
+            finally
+            {
+                if (version == _roomsLoadVersion)
+                    _isRefreshing = false;
             }
         }
 
@@ -551,47 +571,61 @@ namespace CinemaAPP.ViewModels
 
         private async Task OpenSeatMapModalAsync(Room room)
         {
+            long version = ++_seatMapVersion;
             try
             {
                 SelectedRoom = room;
                 var showtimes = await Task.Run(() => _roomService.GetTodayShowtimes(room.RoomID));
+                if (version != _seatMapVersion || SelectedRoom?.RoomID != room.RoomID)
+                    return;
 
                 _suppressShowtimeReload = true;
-                RoomShowtimes.Clear();
-                foreach (var st in showtimes) RoomShowtimes.Add(st);
-                OnPropertyChanged(nameof(HasRoomShowtimes));
-                OnPropertyChanged(nameof(NoRoomShowtimes));
+                try
+                {
+                    RoomShowtimes.Clear();
+                    foreach (var st in showtimes) RoomShowtimes.Add(st);
+                    OnPropertyChanged(nameof(HasRoomShowtimes));
+                    OnPropertyChanged(nameof(NoRoomShowtimes));
 
-                var defaultShow = showtimes.FirstOrDefault(s => s.ShowtimeID == room.ActiveShowtimeID)
-                    ?? showtimes.FirstOrDefault(s => s.StatusTag == "Đang chiếu")
-                    ?? showtimes.FirstOrDefault(s => s.StatusTag == "Sắp chiếu")
-                    ?? showtimes.LastOrDefault();
+                    var defaultShow = showtimes.FirstOrDefault(s => s.ShowtimeID == room.ActiveShowtimeID)
+                        ?? showtimes.FirstOrDefault(s => s.StatusTag == "Đang chiếu")
+                        ?? showtimes.FirstOrDefault(s => s.StatusTag == "Sắp chiếu")
+                        ?? showtimes.LastOrDefault();
 
-                SelectedRoomShowtime = defaultShow;
-                _suppressShowtimeReload = false;
+                    SelectedRoomShowtime = defaultShow;
+                }
+                finally
+                {
+                    _suppressShowtimeReload = false;
+                }
 
-                await LoadSeatMapForRoomAsync(room, defaultShow?.ShowtimeID);
-                IsSeatMapOpen = true;
+                await LoadSeatMapForRoomAsync(room, SelectedRoomShowtime?.ShowtimeID, version);
+                if (version == _seatMapVersion && SelectedRoom?.RoomID == room.RoomID)
+                    IsSeatMapOpen = true;
             }
             catch (Exception ex)
             {
-                _suppressShowtimeReload = false;
-                ShowBannerMessage("Không tải được sơ đồ ghế từ SQL Server: " + ex.Message, isError: true);
+                if (version == _seatMapVersion)
+                    ShowBannerMessage("Không tải được sơ đồ ghế từ SQL Server: " + ex.Message, isError: true);
             }
         }
 
-        private async Task LoadSeatMapForRoomAsync(Room room, int? showtimeId)
+        private async Task LoadSeatMapForRoomAsync(Room room, int? showtimeId, long expectedVersion)
         {
             try
             {
                 var (seats, soldIds) = await Task.Run(() => _roomService.GetSeatMap(room.RoomID, showtimeId));
+                if (expectedVersion != _seatMapVersion || SelectedRoom?.RoomID != room.RoomID)
+                    return;
+
                 var rows = SeatMapBuilder.BuildSeatRows(seats, 0m, showtimeId.HasValue ? soldIds : null);
                 SeatMapRows = new ObservableCollection<SeatRowItem>(rows);
                 UpdateSeatMapSummary(rows, showtimeId.HasValue);
             }
             catch (Exception ex)
             {
-                ShowBannerMessage("Không tải được sơ đồ ghế: " + ex.Message, isError: true);
+                if (expectedVersion == _seatMapVersion)
+                    ShowBannerMessage("Không tải được sơ đồ ghế: " + ex.Message, isError: true);
             }
         }
 
@@ -623,40 +657,50 @@ namespace CinemaAPP.ViewModels
         {
             if (_isRefreshing) return;
             _isRefreshing = true;
+            long roomsVersion = ++_roomsLoadVersion;
             try
             {
                 var latestRooms = await Task.Run(() => _roomService.GetAll());
+                if (roomsVersion != _roomsLoadVersion)
+                    return;
+
                 ApplyLatestRooms(latestRooms);
 
                 if (IsSeatMapOpen && SelectedRoom != null)
                 {
                     int roomId = SelectedRoom.RoomID;
                     int? selectedShowId = SelectedRoomShowtime?.ShowtimeID;
+                    long modalVersion = _seatMapVersion;
 
-                    var (showtimes, seats, soldIds) = await Task.Run(() =>
+                    var (showtimes, chosenId, seats, soldIds) = await Task.Run(() =>
                     {
                         var stList = _roomService.GetTodayShowtimes(roomId);
-                        var chosenId = selectedShowId;
-                        if (!chosenId.HasValue || stList.All(s => s.ShowtimeID != chosenId.Value))
+                        var targetId = selectedShowId;
+                        if (!targetId.HasValue || stList.All(s => s.ShowtimeID != targetId.Value))
                         {
-                            chosenId = (stList.FirstOrDefault(s => s.StatusTag == "Đang chiếu")
+                            targetId = (stList.FirstOrDefault(s => s.StatusTag == "Đang chiếu")
                                 ?? stList.FirstOrDefault(s => s.StatusTag == "Sắp chiếu")
                                 ?? stList.LastOrDefault())?.ShowtimeID;
                         }
-                        var (physSeats, sold) = _roomService.GetSeatMap(roomId, chosenId);
-                        return (stList, physSeats, sold);
+                        var (physSeats, sold) = _roomService.GetSeatMap(roomId, targetId);
+                        return (stList, targetId, physSeats, sold);
                     });
 
-                    ApplyLiveSeatMap(showtimes, seats, soldIds);
+                    if (!IsSeatMapOpen || SelectedRoom?.RoomID != roomId || modalVersion != _seatMapVersion)
+                        return;
+
+                    ApplyLiveSeatMap(showtimes, chosenId, seats, soldIds);
                 }
             }
             catch (Exception ex)
             {
-                ShowBannerMessage("Mất kết nối đồng bộ phòng chiếu với SQL Server: " + ex.Message, isError: true);
+                if (roomsVersion == _roomsLoadVersion)
+                    ShowBannerMessage("Mất kết nối đồng bộ phòng chiếu với SQL Server: " + ex.Message, isError: true);
             }
             finally
             {
-                _isRefreshing = false;
+                if (roomsVersion == _roomsLoadVersion)
+                    _isRefreshing = false;
             }
         }
 
@@ -691,22 +735,34 @@ namespace CinemaAPP.ViewModels
             }
         }
 
-        private void ApplyLiveSeatMap(List<RoomShowtimeInfo> showtimes, List<Seat> physSeats, HashSet<int> soldIds)
+        private void ApplyLiveSeatMap(List<RoomShowtimeInfo> showtimes, int? fetchedShowId, List<Seat> physSeats, HashSet<int> soldIds)
         {
-            int? prevId = SelectedRoomShowtime?.ShowtimeID;
+            bool showtimesChanged = RoomShowtimes.Count != showtimes.Count ||
+                RoomShowtimes.Zip(showtimes, (a, b) => a.ShowtimeID != b.ShowtimeID || a.DisplayText != b.DisplayText).Any(diff => diff);
 
-            _suppressShowtimeReload = true;
-            RoomShowtimes.Clear();
-            foreach (var st in showtimes) RoomShowtimes.Add(st);
-            OnPropertyChanged(nameof(HasRoomShowtimes));
-            OnPropertyChanged(nameof(NoRoomShowtimes));
+            RoomShowtimeInfo? currentShow;
+            if (showtimesChanged)
+            {
+                _suppressShowtimeReload = true;
+                try
+                {
+                    RoomShowtimes.Clear();
+                    foreach (var st in showtimes) RoomShowtimes.Add(st);
+                    OnPropertyChanged(nameof(HasRoomShowtimes));
+                    OnPropertyChanged(nameof(NoRoomShowtimes));
 
-            var currentShow = showtimes.FirstOrDefault(s => s.ShowtimeID == prevId)
-                ?? showtimes.FirstOrDefault(s => s.StatusTag == "Đang chiếu")
-                ?? showtimes.FirstOrDefault(s => s.StatusTag == "Sắp chiếu")
-                ?? showtimes.LastOrDefault();
-            SelectedRoomShowtime = currentShow;
-            _suppressShowtimeReload = false;
+                    currentShow = showtimes.FirstOrDefault(s => s.ShowtimeID == fetchedShowId);
+                    SelectedRoomShowtime = currentShow;
+                }
+                finally
+                {
+                    _suppressShowtimeReload = false;
+                }
+            }
+            else
+            {
+                currentShow = RoomShowtimes.FirstOrDefault(s => s.ShowtimeID == fetchedShowId);
+            }
 
             var currentSeatIds = SeatMapRows.SelectMany(r => r.Seats).Where(s => !s.IsAisle).SelectMany(s => s.SeatIDs).ToList();
             var latestSeatIds = physSeats.Select(s => s.SeatID).ToList();
@@ -748,10 +804,17 @@ namespace CinemaAPP.ViewModels
             numRows = 0;
             seatsPerRow = 0;
 
-            if (string.IsNullOrWhiteSpace(FormRoomName))
+            string roomName = FormRoomName.Trim();
+            if (string.IsNullOrWhiteSpace(roomName))
             {
                 HasNameError = true;
                 NameError = "Vui lòng nhập tên phòng chiếu.";
+                valid = false;
+            }
+            else if (roomName.Length > 50)
+            {
+                HasNameError = true;
+                NameError = "Tên phòng chiếu tối đa 50 ký tự.";
                 valid = false;
             }
 

@@ -9,7 +9,7 @@ using Microsoft.Data.SqlClient;
 namespace CinemaAPP.ViewModels
 {
     // POS đọc và lưu dữ liệu thật qua BookingService; chỉ cho in sau khi transaction thành công.
-    public class SeatMapDemoViewModel : ObservableObject
+    public class SeatMapDemoViewModel : ObservableObject, IActivatable
     {
         private readonly BookingService bookingService;
         private readonly CustomerService customerService = new();
@@ -20,8 +20,8 @@ namespace CinemaAPP.ViewModels
         private int syncTickCount;
         private Customer? currentMember;
         public decimal StandardPrice => CurrentShowtime.BasePrice;
-        public decimal VipPrice => SeatMapBuilder.SeatPrice(CurrentShowtime.BasePrice, SeatType.Vip);
-        public decimal CouplePrice => SeatMapBuilder.SeatPrice(CurrentShowtime.BasePrice, SeatType.Couple) * 2;
+        public decimal VipPrice => SeatLayout.SeatPrice(CurrentShowtime.BasePrice, SeatType.Vip);
+        public decimal CouplePrice => SeatLayout.SeatPrice(CurrentShowtime.BasePrice, SeatType.Couple) * 2;
         public ObservableCollection<MovieShowtimes> Movies { get; } = new();
         public int ShowtimeCount => Movies.Sum(m => m.Showtimes.Count);
 

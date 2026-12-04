@@ -62,6 +62,7 @@ namespace CinemaAPP.Services
                         JOIN MOVIE m ON s.MovieID = m.MovieID
                         WHERE s.RoomID = r.RoomID
                           AND s.StartTime > SYSDATETIME()
+                          AND s.StartTime < DATEADD(DAY, 1, CAST(SYSDATETIME() AS DATE))
                         ORDER BY s.StartTime ASC
                     ) s_next
                     OUTER APPLY (
@@ -207,8 +208,8 @@ namespace CinemaAPP.Services
                         checkCmd.Parameters.Add("@RoomID", SqlDbType.Int).Value = room.RoomID;
                         int ticketCount = (int)checkCmd.ExecuteScalar()!;
 
-                        if (sizeChanged && ticketCount > 0)
-                            throw new InvalidOperationException("Không thể thay đổi kích thước hàng/ghế vì phòng này đã có vé bán ra.");
+                        if (ticketCount > 0)
+                            throw new InvalidOperationException("Không thể thay đổi loại phòng hoặc kích thước hàng/ghế vì phòng này đã có vé bán ra.");
 
                         using var cmd = new SqlCommand(@"
                             UPDATE ROOM
