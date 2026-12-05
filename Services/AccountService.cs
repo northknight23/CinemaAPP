@@ -230,7 +230,7 @@ namespace CinemaAPP.Services
                     "Không thể xóa: tài khoản này đã lập đơn bán vé (ràng buộc khóa ngoại).");
             }
         }
-        public void setActive(int accountId, bool active)
+        public void SetActive(int accountId, bool active)
         {
             using SqlConnection conn = Db.Open();
             using var cmd = new SqlCommand("UPDATE ACCOUNT SET IsActive =@Active WHERE AccountID=@AccountID", conn);
