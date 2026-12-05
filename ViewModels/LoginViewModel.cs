@@ -38,6 +38,21 @@ namespace CinemaAPP.ViewModels
             private set { if (SetProperty(ref message, value)) OnPropertyChanged(nameof(HasMessage)); }
         }
         public bool HasMessage => Message.Length > 0;
+        public bool IsIdle => !IsBusy;
+        public string LoginButtonText => IsBusy? "Đang đăng nhập…"
+            : IsDbChecking? "Đang kiểm tra kết nối…"
+            : "Đăng nhập";
+
+        private bool isBusy;
+        public bool IsBusy { get => isBusy;
+            private set
+            {
+                if(!SetProperty(ref isBusy,value))return;
+                OnPropertyChanged(nameof(IsIdle));
+                OnPropertyChanged(nameof(LoginButtonText));
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
 
         // ---------- Đồng hồ ----------
         private static readonly string[] Days =
@@ -78,7 +93,7 @@ namespace CinemaAPP.ViewModels
                 OnPropertyChanged(nameof(DateText));
             };
             clock.Start();
-            LoginCommand = new RelayCommand(_ => Login());
+            LoginCommand = new RelayCommand(async _ => await LoginAsync(), _=> !IsBusy && !IsDbChecking);
             ClearCommand = new RelayCommand(_ => Clear());
             ExitCommand = new RelayCommand(_ => 
             {
@@ -91,6 +106,17 @@ namespace CinemaAPP.ViewModels
         }
 
         // Kiểm tra kết nối ở luồng nền để cửa sổ không bị đơ
+        private void SetDbStatus(bool? ok)
+        {
+            dbConnected = ok;
+            OnPropertyChanged(nameof(IsDbChecking));
+            OnPropertyChanged(nameof(IsDbConnected));
+            OnPropertyChanged(nameof(IsDbFailed));
+            OnPropertyChanged(nameof(DbStatusText));
+            OnPropertyChanged(nameof(LoginButtonText));
+            CommandManager.InvalidateRequerySuggested();
+        }
+
         private async Task CheckDatabaseAsync()
         {
             bool ok;
@@ -102,31 +128,35 @@ namespace CinemaAPP.ViewModels
             {
                 ok = false;
             }
-            dbConnected = ok;
-            OnPropertyChanged(nameof(IsDbChecking));
-            OnPropertyChanged(nameof(IsDbConnected));
-            OnPropertyChanged(nameof(IsDbFailed));
-            OnPropertyChanged(nameof(DbStatusText));
+            SetDbStatus(ok);
         }
 
-        private void Login()
+        private async Task LoginAsync()
         {
+            if (IsBusy||IsDbChecking) return;
             string user = Username.Trim();
-            if (user.Length == 0 || Password.Length == 0)
+            string pass = Password;
+            if (user.Length == 0 || pass.Length == 0)
             {
                 Message = "Vui lòng nhập tên đăng nhập và mật khẩu.";
                 return;
             }
-
+            IsBusy = true;
             Account? account;
             try
             {
-                account = accountService.Login(user, Password);
+                account = await Task.Run(() => accountService.Login(user, pass));
+                SetDbStatus(true);
             }
             catch (Exception)
             {
+                SetDbStatus(false);
                 Message = "Không kết nối được cơ sở dữ liệu. Kiểm tra SQL Server rồi thử lại.";
                 return;
+            }
+            finally
+            {
+                IsBusy = false;
             }
             //khi sai mật khẩu
             if (account == null)

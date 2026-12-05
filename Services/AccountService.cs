@@ -23,10 +23,12 @@ namespace CinemaAPP.Services
             cmd.Parameters.Add("@Username", SqlDbType.NVarChar, 50).Value = username;
 
             using SqlDataReader r = cmd.ExecuteReader(); // reader bo doc 
-            if (!r.Read()) return null;                       // không có tên này
-            
+            if (!r.Read())                       // không có tên này
+            {
+                PasswordHasher.Hash(password);
+                return null;
+            }
             string savedHash = r.GetString(2);
-            string inputHash = PasswordHasher.Hash(password);
             if (!PasswordHasher.Verify(password, savedHash))
                 return null;                                  // sai mật khẩu
 
@@ -68,10 +70,11 @@ namespace CinemaAPP.Services
                          SUM(CASE WHEN b.BookingStatus = @Paid THEN 1 ELSE 0 END) AS PaidOrders,
                          ISNULL(SUM(CASE WHEN b.BookingStatus = @Paid THEN b.TotalAmount END), 0) AS Revenue,
                          SUM(CASE WHEN b.BookingStatus = @Paid AND b.CreatedAt >= @Today THEN 1 ELSE 0 END) AS TodayOrders,
-                         MAX(CASE WHEN b.BookingStatus = @Paid THEN b.CreatedAt END) AS LastSale
+                         MAX(CASE WHEN b.BookingStatus = @Paid THEN b.CreatedAt END) AS LastSale,
+                         a.IsActive
                   FROM ACCOUNT a
                   LEFT JOIN BOOKING b ON b.AccountID = a.AccountID
-                  GROUP BY a.AccountID, a.Username, a.FullName, a.AccountRole
+                  GROUP BY a.AccountID, a.Username, a.FullName, a.AccountRole, a.IsActive
                   ORDER BY a.AccountID", conn);
             cmd.Parameters.Add("@Paid", SqlDbType.NVarChar, 20).Value = BookingStatus.Paid.ToString();
             cmd.Parameters.Add("@Today", SqlDbType.DateTime2).Value = DateTime.Today;
@@ -90,7 +93,8 @@ namespace CinemaAPP.Services
                     PaidOrders = r.GetInt32(5),
                     Revenue = r.GetDecimal(6),
                     TodayOrders = r.GetInt32(7),
-                    LastSale = r.IsDBNull(8) ? null : r.GetDateTime(8)
+                    LastSale = r.IsDBNull(8) ? null : r.GetDateTime(8),
+                    IsActive =r.GetBoolean(9)
                 });
             }
             return list;
@@ -227,6 +231,14 @@ namespace CinemaAPP.Services
                 throw new InvalidOperationException(
                     "Không thể xóa: tài khoản này đã lập đơn bán vé (ràng buộc khóa ngoại).");
             }
+        }
+        public void SetActive(int accountId, bool active)
+        {
+            using SqlConnection conn = Db.Open();
+            using var cmd = new SqlCommand("UPDATE ACCOUNT SET IsActive =@Active WHERE AccountID=@AccountID", conn);
+            cmd.Parameters.Add("@Active", SqlDbType.Bit).Value = active;
+            cmd.Parameters.Add("@AccountID", SqlDbType.Int).Value = accountId;
+            if (cmd.ExecuteNonQuery() == 0) throw new InvalidOperationException("Tài khoản không còn tồn tại. Bấm Tải lại để cập nhật danh sách.");
         }
     }
 }

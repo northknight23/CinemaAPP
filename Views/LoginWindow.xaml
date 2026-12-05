@@ -253,7 +253,7 @@
 
                 <!-- logo-->
    
-                <ContentControl Template ="{StaticResource LogoUITFull}" HorizontalAlignment="Left"/>
+                <ContentControl Template ="{StaticResource LogoUITFull}" HorizontalAlignment="Left" Foreground="White"/>
         
                 <!-- Tiêu đề + mô tả -->
                 <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="UpOnly" MaxWidth="680"
@@ -352,7 +352,7 @@
                                     </Canvas>
                                 </Viewbox>
                                 <TextBox x:Name="txtUser" Grid.Column="1" Margin="0,0,12,0" Style="{StaticResource FieldText}"
-                     Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"/>
+                     Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsIdle}"/>
                             </Grid>
                         </Border>
 
@@ -373,7 +373,7 @@
                                 </Viewbox>
                                 <!-- PasswordBox (ẩn chữ) và TextBox (hiện chữ) chồng cùng một chỗ -->
                                 <PasswordBox x:Name="pwdBox" Grid.Column="1" Style="{StaticResource FieldPassword}"
-                         PasswordChanged="PwdBox_PasswordChanged"/>
+                         PasswordChanged="PwdBox_PasswordChanged" IsEnabled="{Binding IsIdle}" />
                                 <TextBox x:Name="txtPassReveal" Grid.Column="1" Style="{StaticResource FieldText}"
                      IsReadOnly="True" IsHitTestVisible="False" Visibility="Collapsed"/>
                                 <!-- Con mắt: giữ chuột để xem -->
@@ -395,7 +395,7 @@
                         <CheckBox Content="Ghi nhớ tên đăng nhập" IsChecked="{Binding RememberMe}" Margin="0,16,0,20"
               FontSize="14" Foreground="{StaticResource TextMutedBrush}" VerticalContentAlignment="Center" Cursor="Hand"/>
 
-                        <Button Content="Đăng nhập" Style="{StaticResource PrimaryButton}" IsDefault="True"
+                        <Button Content="{Binding LoginButtonText}" Style="{StaticResource PrimaryButton}" IsDefault="True"
             Command="{Binding LoginCommand}"/>
                         <Button Content="Thoát ứng dụng" Style="{StaticResource TextButton}" Margin="0,8,0,0"
             Command="{Binding ExitCommand}"/>

@@ -6,7 +6,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
-                    xmlns:v="clr-namespace:CinemaAPP.Views">
+                    xmlns:v="clr-namespace:CinemaAPP.Controls">
 
     <!-- ===== Chữ ===== -->
     <Style x:Key="MgmtCardTitle" TargetType="TextBlock">

@@ -24,6 +24,15 @@ namespace CinemaAPP.ViewModels
         private readonly RevenueService revenue = new RevenueService();   // tiền + vé: dùng chung với màn Thống kê doanh thu
         private readonly DispatcherTimer autoRefresh = new() { Interval = TimeSpan.FromMinutes(2) };
         private bool isBusy;
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set
+            {
+                isBusy = value;
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
         private List<ActivityItem> allActivities = new();
         private List<RecentSale> recentAll = new();
 
@@ -162,7 +171,7 @@ namespace CinemaAPP.ViewModels
 
         public DashboardViewModel()
         {
-            ReloadCommand = new RelayCommand(async _ => await LoadAsync());
+            ReloadCommand = new RelayCommand(async _ => await LoadAsync(), _=> !IsBusy);
             SetRangeCommand = new RelayCommand(async p =>
             {
                 if (p is string s && int.TryParse(s, out int days) && days != RangeDays)
@@ -170,7 +179,7 @@ namespace CinemaAPP.ViewModels
                     RangeDays = days;
                     await LoadAsync();
                 }
-            });
+            },_=> !IsBusy);
             SortCommand = new RelayCommand(p =>
             {
                 if (p is not string key) return;
@@ -187,11 +196,12 @@ namespace CinemaAPP.ViewModels
         // quiet = true: tải lại ngầm theo hẹn giờ (không làm mờ màn, lỗi thì giữ số liệu đang hiện)
         private async Task LoadAsync(bool quiet = false)
         {
-            if (isBusy) return;           // lần tải trước chưa xong → bỏ qua
-            isBusy = true;
+            if (IsBusy) return;           // lần tải trước chưa xong → bỏ qua
+            IsBusy = true;
             if (!quiet) IsLoading = true;
+            int days = RangeDays;
             DateTime today = DateTime.Today;
-            DateTime from = today.AddDays(-(RangeDays * 2 - 1));   // gồm cả kỳ trước để so sánh
+            DateTime from = today.AddDays(-(days * 2 - 1));   // gồm cả kỳ trước để so sánh
             DateTime to = today.AddDays(1);
             DateTime salesFrom = today.AddDays(-6);                 // "Tuần này" ở cột hoạt động = 7 ngày gần nhất
             DateTime yesterday = today.AddDays(-1);
@@ -199,22 +209,25 @@ namespace CinemaAPP.ViewModels
 
             try
             {
-                var result = await Task.Run(() => (
-                    shows: showtimes.GetRange(from, to),                      // ghế, vé của suất: theo NGÀY CHIẾU
-                    daily: revenue.GetByTime(from, to, byHour: false),       // tiền, vé bán: theo NGÀY LẬP ĐƠN
-                    ySame: revenue.GetSummary(yesterday, yesterdaySameTime), // hôm qua tính tới giờ này
-                    sales: booking.GetSales(salesFrom, to)));                 // từng đơn: chỉ cần 7 ngày cho cột hoạt động
-                var stats = BuildDailyStats(from, to, result.daily, result.shows);
-                Fill(stats, result.sales.Select(b => new SaleRecord(b)).ToList(), result.ySame);
+                Task<List<Showtime>> showsTask = Task.Run(() => showtimes.GetRange(from, to));
+                Task<List<RevenuePoint>> dailyTask = Task.Run(() => revenue.GetByTime(from, to, byHour: false));
+                Task<RevenueSummary> ySameTask = Task.Run(() => revenue.GetSummary(yesterday, yesterdaySameTime));
+                Task<List<Booking>> salesTask = Task.Run(() => booking.GetSales(salesFrom, to));
+                await Task.WhenAll(showsTask, dailyTask, ySameTask, salesTask);
+
+                // Cả 4 đã xong nên đọc .Result không phải chờ, không chặn luồng giao diện
+                var stats = BuildDailyStats(from, to, dailyTask.Result, showsTask.Result);
+                Fill(stats, days, salesTask.Result.Select(b => new SaleRecord(b)).ToList(), ySameTask.Result);
                 Message = "";             // tải được → tắt thông báo lỗi cũ (nếu có)
             }
+
             catch (Exception)
             {
                 if (!quiet) Clear();      // tải ngầm lỗi: giữ nguyên số đang hiện, chỉ báo lỗi
                 Message = "Không kết nối được cơ sở dữ liệu. Đang thử lại mỗi 2 phút, hoặc bấm Tải lại (nút ⋮ ở góc trên).";
             }
             IsLoading = false;
-            isBusy = false;
+            IsBusy = false;
         }
         // Gộp số liệu theo ngày từ dữ liệu có sẵn:
         //   - doanh thu, số vé bán: đơn đã thanh toán (RevenueService.GetByTime), theo NGÀY LẬP ĐƠN
@@ -238,10 +251,10 @@ namespace CinemaAPP.ViewModels
             }
             return list;
         }
-        private void Fill(List<DailyStat> stats, List<SaleRecord> sales, RevenueSummary ySame)
+        private void Fill(List<DailyStat> stats, int days, List<SaleRecord> sales, RevenueSummary ySame)
         {
-            var current = stats.Skip(RangeDays).ToList();      // RangeDays ngày gần nhất, ngày cuối = hôm nay
-            var previous = stats.Take(RangeDays).ToList();     // cùng số ngày ngay trước đó
+            var current = stats.Skip(days).ToList();      // RangeDays ngày gần nhất, ngày cuối = hôm nay
+            var previous = stats.Take(days).ToList();     // cùng số ngày ngay trước đó
             DailyStat today = current[^1];
             DailyStat yesterday = current.Count > 1 ? current[^2] : previous[^1];
 

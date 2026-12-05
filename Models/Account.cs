@@ -22,6 +22,7 @@
         public string Initials => NameHelper.Initials(FullName);
         public string OrderCountText => Format.Number(OrderCount);
         public string AtUsername => "@" + Username;
+        public bool IsLocked => !IsActive;
 
         // Quản trị không bán vé → cột số đơn hiện "—"
         public string OrdersColumnText => IsAdmin ? "—" : Format.Number(PaidOrders);

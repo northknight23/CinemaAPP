@@ -35,7 +35,7 @@
                 <!-- LOGO THƯƠNG HIỆU -->
                 <StackPanel DockPanel.Dock="Top" Margin="6,0,6,24">
                     <Viewbox Height="40" HorizontalAlignment="Left">
-                        <ContentControl Template="{StaticResource LogoUITFull}"/>
+                        <ContentControl Template="{StaticResource LogoUITFull}" Foreground="White"/>
                     </Viewbox>
                 </StackPanel>
 

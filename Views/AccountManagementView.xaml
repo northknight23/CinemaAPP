@@ -195,6 +195,11 @@
                                                     Visibility="{Binding IsSelf, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="Bạn" FontSize="11" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}"/>
                                             </Border>
+                                            <Border Margin="6,0,0,0" Padding="7,0,7,1" CornerRadius="9" Background="{StaticResource ErrorBgBrush}"
+                                                    VerticalAlignment="Center"
+                                                    Visibility="{Binding IsLocked, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="Đã khóa" FontSize="11" FontWeight="Bold" Foreground="{StaticResource ErrorBrush}"/>
+                                            </Border>
                                         </StackPanel>
                                         <TextBlock Text="{Binding AtUsername}" FontSize="12.5" Foreground="{StaticResource TextMutedBrush}"/>
                                     </StackPanel>
@@ -256,6 +261,11 @@
                                                    Margin="0,0,8,2" TextWrapping="Wrap"/>
                                         <Border DataContext="{Binding Current}" Style="{StaticResource RoleBadge}" Margin="0,0,0,2">
                                             <TextBlock Text="{Binding RoleText}"/>
+                                        </Border>
+                                        <Border Margin="6,0,0,2" Padding="7,0,7,1" CornerRadius="9" Background="{StaticResource ErrorBgBrush}"
+                                                VerticalAlignment="Center"
+                                                Visibility="{Binding IsCurrentLocked, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="Đã khóa" FontSize="11" FontWeight="Bold" Foreground="{StaticResource ErrorBrush}"/>
                                         </Border>
                                     </WrapPanel>
                                     <TextBlock Text="{Binding ProfileSubText}" Foreground="{StaticResource TextMutedBrush}"/>
@@ -330,22 +340,22 @@
                                 </Border>
                             </StackPanel>
 
-                            <!-- Hỏi lại trước khi xóa -->
-                            <Border Margin="0,16,0,0" Padding="12" CornerRadius="12" Background="{StaticResource ErrorBgBrush}"
-                                    Visibility="{Binding IsConfirmingDelete, Converter={StaticResource BoolToVis}}">
+                            <!-- Hỏi lại trước khi khóa -->
+                            <Border Margin="0,16,0,0" Padding="12" CornerRadius="12" Background="{StaticResource WarningBgBrush}"
+                                Visibility="{Binding IsConfirmingLock, Converter={StaticResource BoolToVis}}">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Style="{StaticResource MgmtDangerSolidButton}" Margin="8,0,0,0"
-                                            Command="{Binding ConfirmDeleteCommand}" Content="Xóa"/>
+                                        Command="{Binding ConfirmLockCommand}" Content="Khóa"/>
                                     <Button DockPanel.Dock="Right" Style="{StaticResource MgmtGhostButton}" Height="40" Margin="8,0,0,0"
-                                            Command="{Binding CancelDeleteCommand}" Content="Hủy"/>
-                                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource ErrorBrush}"
-                                               FontWeight="Medium">
-                                        <Run Text="Xóa tài khoản"/> <Run Text="{Binding Current.AtUsername, Mode=OneWay}" FontWeight="Bold"/><Run Text="? Không hoàn tác được."/>
+                                        Command="{Binding CancelLockCommand}" Content="Hủy"/>
+                                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource WarningBrush}" FontWeight="Medium">
+                                        <Run Text="Khóa tài khoản"/> 
+                                        <Run Text="{Binding Current.AtUsername, Mode=OneWay}" FontWeight="Bold"/><Run Text="? Người này sẽ không đăng nhập được, có thể mở khóa lại sau."/>
                                     </TextBlock>
                                 </DockPanel>
                             </Border>
 
-                            <!-- Sửa / Đặt lại mật khẩu / Xóa -->
+                            <!-- Sửa / Đặt lại mật khẩu / Khoa -->
                             <WrapPanel Margin="0,18,0,0">
                                 <Button Style="{StaticResource MgmtGhostButton}" Margin="0,0,8,8" Command="{Binding EditCommand}">
                                     <StackPanel Orientation="Horizontal">
@@ -359,14 +369,14 @@
                                         <TextBlock Text="Đặt lại mật khẩu"/>
                                     </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource MgmtDangerButton}" Margin="0,0,0,8" Command="{Binding DeleteCommand}">
+                                <Button Style="{StaticResource MgmtDangerButton}" Margin="0,0,0,8" Command="{Binding ToggleActiveCommand}">
                                     <StackPanel Orientation="Horizontal">
-                                        <Path Style="{StaticResource MgmtButtonIcon}" Data="M4,7 H20 M9,7 V4 H15 V7 M6,7 L7,20 H17 L18,7"/>
-                                        <TextBlock Text="Xóa"/>
+                                        <Path Style="{StaticResource MgmtButtonIcon}" Data="M6,11 H18 V20 H6 Z M8.5,11 V8 A3.5,3.5 0 0 1 15.5,8 V11"/>
+                                        <TextBlock Text="{Binding ToggleActiveText}"/>
                                     </StackPanel>
                                 </Button>
                             </WrapPanel>
-                            <TextBlock Style="{StaticResource MgmtHint}" Margin="0,2,0,0" Text="{Binding DeleteLockNote}"
+                            <TextBlock Style="{StaticResource MgmtHint}" Margin="0,2,0,0" Text="{Binding LockNote}"
                                        Visibility="{Binding ShowLockNote, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
 
