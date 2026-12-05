@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
+
 using System.Windows.Input;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
@@ -232,10 +233,23 @@ namespace CinemaAPP.ViewModels
             : current.OrderCount > 0
                 ? "Tài khoản đã có đơn bán vé (lịch sử bán hàng cần giữ lại) nên không xóa được. Có thể đổi vai trò hoặc đặt mật khẩu mới."
                 : "";
-        public bool ShowLockNote => current != null && IsDeleteLocked;
+        public bool ShowDeleteLockNote => current != null && IsDeleteLocked;
 
         private bool isConfirmingDelete;
         public bool IsConfirmingDelete { get => isConfirmingDelete; private set => SetProperty(ref isConfirmingDelete, value); }
+        // ================= khoa tai khoan==========
+        public bool IsCurrentLocked => current != null && !current.IsActive;
+        public bool CanToggleActive => current != null && !IsSelf;
+        public string ToggleActiveText => IsCurrentLocked ? "Mở khóa" : "Khóa tài khoản";
+        public string LockNote => current == null ? ""
+            : IsSelf ? "Không thể khóa tài khoản đang đăng nhập."
+            : IsCurrentLocked ? "Tài khoản đang bị khóa: không đăng nhập, không bán vé được. Lịch sử bán hàng vẫn giữ nguyên."
+            : current.TodayOrders > 0 ? "Nhân viên có đơn hôm nay — nên khóa sau khi đã chốt ca (tài khoản bị khóa không nộp chốt ca được)."
+            : "";
+        public bool ShowLockNote => LockNote.Length > 0;
+        private bool isConfirmingLock;
+        public bool IsConfirmingLock { get => isConfirmingLock; 
+            private set => SetProperty(ref isConfirmingLock, value); }
 
         // ================= Lệnh =================
         public ICommand NewCommand { get; }
@@ -248,12 +262,15 @@ namespace CinemaAPP.ViewModels
         public ICommand ConfirmDeleteCommand { get; }
         public ICommand CancelDeleteCommand { get; }
         public ICommand ReloadCommand { get; }
-
+        public ICommand ToggleActiveCommand { get; }
+        public ICommand ConfirmLockCommand { get; }
+        public ICommand CancelLockCommand { get; }
         // Nhờ View xóa 2 ô PasswordBox (ViewModel không đụng control)
         public event EventHandler? PasswordsCleared;
 
         public AccountManagementViewModel()
         {
+           
             NewCommand = new RelayCommand(_ => StartNew());
             EditCommand = new RelayCommand(_ => StartEdit(resetPassword: false), _ => current != null);
             ResetPasswordCommand = new RelayCommand(_ => StartEdit(resetPassword: true), _ => current != null);
@@ -264,7 +281,9 @@ namespace CinemaAPP.ViewModels
             ConfirmDeleteCommand = new RelayCommand(_ => ConfirmDelete());
             CancelDeleteCommand = new RelayCommand(_ => IsConfirmingDelete = false);
             ReloadCommand = new RelayCommand(async _ => await LoadAsync(current?.AccountID));
-
+            ToggleActiveCommand = new RelayCommand(_ => AskToggleActive(), _ => CanToggleActive);
+            ConfirmLockCommand = new RelayCommand(async _ => await SetActiveAsync(false));
+            CancelLockCommand = new RelayCommand(_ => IsConfirmingLock = false);
             _ = LoadAsync(null);
         }
 
@@ -434,7 +453,7 @@ namespace CinemaAPP.ViewModels
             FullNameError = "";
             PasswordError = "";
             ConfirmError = "";
-            IsConfirmingDelete = false;
+            IsConfirmingLock = false;
             if (!keepMessage) Message = "";
 
             foreach (string p in new[]
@@ -442,7 +461,7 @@ namespace CinemaAPP.ViewModels
                 nameof(IsSelf), nameof(ProfileSubText), nameof(IsStaffProfile), nameof(IsAdminProfile),
                 nameof(CurrentOrdersText), nameof(CurrentRevenueText), nameof(CurrentTodayText), nameof(NoSales),
                 nameof(FormTitle), nameof(FormSubtitle), nameof(CanChangeRole), nameof(RoleHint),
-                nameof(IsDeleteLocked), nameof(DeleteLockNote), nameof(ShowLockNote)
+                nameof(IsCurrentLocked), nameof(CanToggleActive), nameof(ToggleActiveText), nameof(ShowLockNote), nameof(LockNote)
             })
                 OnPropertyChanged(p);
             CommandManager.InvalidateRequerySuggested();
@@ -511,7 +530,38 @@ namespace CinemaAPP.ViewModels
             catch (InvalidOperationException ex) { ShowError(ex.Message); }
             catch (Exception) { ShowError(DbError); }
         }
-
+        // ================ Khoa=================
+        private async Task SetActiveAsync(bool active)
+        {
+            Account? a = current;
+            if (a == null || IsSelf) return;
+            string at = a.AtUsername;
+            try
+            {
+                await Task.Run(() => service.SetActive(a.AccountID, active));
+                await LoadAsync(a.AccountID);
+                ShowSuccess(active ? $"Đã mở khóa {at}." : $"Đã khóa {at}. Tài khoản này không đăng nhập được nữa.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                ShowError(ex.Message);
+            }
+            catch (Exception)
+            {
+                ShowError(DbError);
+            }
+            finally
+            {
+                IsConfirmingLock = false;
+            }
+        }
+        private async void AskToggleActive()
+        {
+            if(!CanToggleActive) return;
+            Message = "";
+            if (IsCurrentLocked) await SetActiveAsync(true);
+            else IsConfirmingLock = true;
+        }
         // ================= Xóa =================
         private void AskDelete()
         {
