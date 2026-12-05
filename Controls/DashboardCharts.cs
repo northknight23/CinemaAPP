@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace CinemaAPP.Views
+namespace CinemaAPP.Controls
 {
     // Các hình vẽ nhỏ của màn Tổng quan, vẽ thẳng từ dữ liệu (không dùng thư viện biểu đồ).
 

@@ -4,7 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:CinemaAPP.ViewModels"
-             xmlns:v="clr-namespace:CinemaAPP.Views"
+             xmlns:v="clr-namespace:CinemaAPP.Controls"
              mc:Ignorable="d" d:DesignWidth="1024" d:DesignHeight="1040"
              FontFamily="Segoe UI" FontSize="14" Language="vi-VN"
              Foreground="{StaticResource TextBrush}">
