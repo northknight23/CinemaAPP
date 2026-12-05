@@ -9,11 +9,7 @@
              Language="vi-VN">
     <!-- Language="vi-VN": số tiền hiện dạng 75.000 thay vì 75,000 -->
 
-    <!-- Màn tự tạo ViewModel (giống CustomerManagementView / RevenueView), nên MainWindow chỉ cần
-         new SeatMapDemoView() sẽ tải dữ liệu SQL Server. -->
-    <UserControl.DataContext>
-        <vm:SeatMapDemoViewModel/>
-    </UserControl.DataContext>
+    <!-- ViewModel được gán qua DataTemplate trong MainWindow -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -377,7 +373,7 @@
                                     <Border Style="{StaticResource MovieGroup}">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,8,8">
-                                                <ContentControl DockPanel.Dock="Right" Margin="6,0,0,0" Content="{Binding PosterSource}"
+                                                <ContentControl DockPanel.Dock="Right" Margin="6,0,0,0" Content="{Binding PosterPath, Converter={StaticResource Poster}}"
                                                                 Style="{StaticResource CompactMoviePosterFrame}"/>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <StackPanel Orientation="Horizontal">

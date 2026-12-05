@@ -2,7 +2,6 @@ using System.Data;
 using CinemaAPP.Data;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
-using CinemaAPP.ViewModels;
 using Microsoft.Data.SqlClient;
 
 namespace CinemaAPP.Services
@@ -11,8 +10,12 @@ namespace CinemaAPP.Services
 
     public class BookingService
     {
-        public static decimal SeatPrice(decimal basePrice, SeatType type) =>
-            decimal.Round(type == SeatType.Standard ? basePrice : basePrice * 1.2m, 4, MidpointRounding.AwayFromZero);
+        private readonly IDataChangeNotifier notifier;
+
+        public BookingService(IDataChangeNotifier? notifier = null)
+        {
+            this.notifier = notifier ?? DataChangeNotifier.Default;
+        }
 
         public List<Showtime> GetTodayShowtimes()
         {
@@ -104,12 +107,7 @@ namespace CinemaAPP.Services
             return (int)cmd.ExecuteScalar()! == 1;
         }
 
-        // Tạm giữ chuyển tiếp cho RoomService / RoomManagementViewModel trên master; xóa cùng using CinemaAPP.ViewModels sau khi B merge PR #52.
-        public static List<SeatRowItem> BuildSeatRows(
-            IReadOnlyList<Seat> seats,
-            decimal basePrice,
-            IReadOnlySet<int>? soldSeatIds = null) =>
-            SeatMapBuilder.BuildSeatRows(seats, basePrice, soldSeatIds);
+        // Kiểm tra booking còn hợp lệ (BookingStatus = Paid) trước khi in vé.
 
         public Booking CreateBooking(int accountId, int showtimeId, int? customerId,
             PaymentMethod method, decimal cashGiven, int pointsUsed, IReadOnlyList<SeatQuote> requestedSeats)
@@ -167,13 +165,13 @@ namespace CinemaAPP.Services
                 }
                 var physical = ReadSeats(conn, tx, show.RoomID);
                 var requested = requestedSeats.ToDictionary(s => s.SeatID);
-                var selected = GroupSeatUnits(physical, show.BasePrice)
+                var selected = SeatLayout.GroupSeatUnits(physical, show.BasePrice)
                     .Where(s => s.SeatIDs.Any(requested.ContainsKey)).ToList();
                 if (selected.Sum(s => s.SeatIDs.Count) != requested.Count
                     || selected.Any(s => s.SeatIDs.Any(id => !requested.ContainsKey(id)
-                        || requested[id].Price != SeatPrice(show.BasePrice, s.Type))))
+                        || requested[id].Price != s.UnitPrice)))
                     throw new InvalidOperationException("Ghế hoặc giá vé đã thay đổi. Hãy tải lại sơ đồ và xác nhận lại.");
-                decimal gross = selected.Sum(s => s.Price);
+                decimal gross = selected.Sum(s => s.TotalPrice);
                 if (gross <= 0) throw new InvalidOperationException("Suất chiếu chưa có giá vé hợp lệ.");
                 int balance = 0; string? customerName = null, phone = null;
                 if (customerId.HasValue)
@@ -191,7 +189,7 @@ namespace CinemaAPP.Services
                 if (method == PaymentMethod.Cash && cashGiven < total)
                     throw new InvalidOperationException("Tiền khách đưa chưa đủ thanh toán.");
                 int points = customerId.HasValue
-                    ? TicketRewards.Calculate(selected.Select(s => (s.Type, s.Price)), pointsUsed * 1000m) : 0;
+                    ? TicketRewards.Calculate(selected.Select(s => (s.Type, s.TotalPrice)), pointsUsed * 1000m) : 0;
                 using var booking = new SqlCommand(
                     @"INSERT INTO BOOKING(AccountID,CustomerID,CreatedAt,TotalAmount,BookingStatus,PaymentMethod,CashGiven,PointsEarned,PointsUsed)
                       VALUES(@Account,@Customer,@At,@Total,N'Paid',@Method,@Cash,@Earned,@Used);
@@ -248,10 +246,10 @@ namespace CinemaAPP.Services
                     AudioType = show.AudioType,
                     DurationMin = show.DurationMin,
                     AgeRating = show.AgeRating,
-                    Seats = selected.Select(s => new SoldSeat(s.Label, s.Type, s.SeatIDs.Count, s.Price)).ToList(),
+                    Seats = selected.Select(s => new SoldSeat(s.Label, s.Type, s.SeatIDs.Count, s.TotalPrice)).ToList(),
                 };
                 tx.Commit();
-                CinemaSync.NotifyBookingsChanged();
+                notifier.NotifyBookingsChanged();
                 return sale;
             }
             catch (SqlException ex) when (ex.Number is 2601 or 2627)
@@ -259,35 +257,6 @@ namespace CinemaAPP.Services
                 throw new InvalidOperationException("Có ghế vừa được bán ở quầy khác. Vui lòng tải lại sơ đồ và chọn lại.", ex);
             }
             // Dispose transaction tự rollback nếu chưa Commit, kể cả lỗi khi thêm một trong nhiều vé.
-        }
-
-        private sealed record SeatUnit(IReadOnlyList<int> SeatIDs, string Label, SeatType Type, decimal Price);
-
-        // Gom ghế vật lý thành từng đơn vị bán (ghế đôi = 2 ghế liền kề lẻ-chẵn) để xác thực giá và cặp ghế trước khi lưu DB.
-        private static List<SeatUnit> GroupSeatUnits(IEnumerable<Seat> source, decimal basePrice)
-        {
-            var units = new List<SeatUnit>();
-            foreach (var row in source.GroupBy(s => s.RowLabel).OrderBy(g => g.Key))
-            {
-                var seats = row.OrderBy(s => s.SeatNumber).ToArray();
-                for (int i = 0; i < seats.Length; i++)
-                {
-                    var seat = seats[i];
-                    var ids = new List<int> { seat.SeatID };
-                    string number = seat.SeatNumber.ToString();
-                    if (seat.SeatType == SeatType.Couple)
-                    {
-                        if (seat.SeatNumber % 2 != 1 || i + 1 >= seats.Length
-                            || seats[i + 1].SeatType != SeatType.Couple || seats[i + 1].SeatNumber != seat.SeatNumber + 1)
-                            throw new InvalidOperationException($"Ghế đôi hàng {seat.RowLabel} chưa có cặp hợp lệ.");
-                        ids.Add(seats[++i].SeatID);
-                        number += "-" + seats[i].SeatNumber;
-                    }
-                    units.Add(new SeatUnit(ids, seat.RowLabel + number, seat.SeatType,
-                        SeatPrice(basePrice, seat.SeatType) * ids.Count));
-                }
-            }
-            return units;
         }
 
         public List<Booking> GetSales(DateTime from, DateTime to)
@@ -415,7 +384,7 @@ namespace CinemaAPP.Services
             cancel.Parameters.Add("@Booking", SqlDbType.Int).Value = bookingId;
             cancel.ExecuteNonQuery();
             tx.Commit();
-            CinemaSync.NotifyBookingsChanged();
+            notifier.NotifyBookingsChanged();
         }
     }
 }

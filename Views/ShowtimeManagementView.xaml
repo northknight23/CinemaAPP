@@ -6,11 +6,7 @@
              xmlns:vm="clr-namespace:CinemaAPP.ViewModels"
              mc:Ignorable="d" d:DesignWidth="1600" d:DesignHeight="800"
              Language="vi-VN">
-    <!-- Màn QUẢN LÝ SUẤT CHIẾU (chỉ Quản trị viên): dải 7 ngày, bộ lọc, 4 ô số của ngày, bảng suất,
-         hộp thoại thêm / sửa (kèm lịch phòng trong ngày để chọn giờ trống) và hộp thoại hủy suất. -->
-    <UserControl.DataContext>
-        <vm:ShowtimeManagementViewModel/>
-    </UserControl.DataContext>
+    <!-- ViewModel được gán qua DataTemplate trong MainWindow -->
 
     <UserControl.Resources>
         <ResourceDictionary>
@@ -389,7 +385,7 @@
                                         </Border>
 
                                         <DockPanel Grid.Column="1" Margin="0,0,12,0">
-                                            <ContentControl DockPanel.Dock="Left" Margin="0,0,12,0" Content="{Binding PosterSource}"
+                                            <ContentControl DockPanel.Dock="Left" Margin="0,0,12,0" Content="{Binding Data.PosterPath, Converter={StaticResource Poster}}"
                                                             Style="{StaticResource MoviePosterFrame}"/>
                                             <StackPanel VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal">

@@ -1,5 +1,4 @@
 using System;
-using System.Windows.Media;
 using CinemaAPP.Helpers;
 
 namespace CinemaAPP.Models
@@ -74,11 +73,7 @@ namespace CinemaAPP.Models
         public string? PosterPath
         {
             get => posterPath;
-            set
-            {
-                if (SetProperty(ref posterPath, value))
-                    OnPropertyChanged(nameof(PosterSource));
-            }
+            set => SetProperty(ref posterPath, value);
         }
 
         public string? MovieDescription
@@ -93,7 +88,5 @@ namespace CinemaAPP.Models
             : $"{Genre} · {DurationMin} phút";
 
         public string ReleaseDateText => ReleaseDate?.ToString("dd'/'MM'/'yyyy") ?? "—";
-
-        public ImageSource? PosterSource => PosterLoader.Load(PosterPath);
     }
 }
