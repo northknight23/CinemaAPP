@@ -23,10 +23,12 @@ namespace CinemaAPP.Services
             cmd.Parameters.Add("@Username", SqlDbType.NVarChar, 50).Value = username;
 
             using SqlDataReader r = cmd.ExecuteReader(); // reader bo doc 
-            if (!r.Read()) return null;                       // không có tên này
-            
+            if (!r.Read())                       // không có tên này
+            {
+                PasswordHasher.Hash(password);
+                return null;
+            }
             string savedHash = r.GetString(2);
-            string inputHash = PasswordHasher.Hash(password);
             if (!PasswordHasher.Verify(password, savedHash))
                 return null;                                  // sai mật khẩu
 
