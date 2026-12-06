@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workflow bán vé tại quầy – UIT Cinema</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper: #f5f5f5; --color-ink: #2d3142; --color-muted: #4f5d75; --color-accent: #bf4520;
+      --font-sans: 'Geist', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', 'Noto Serif', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink);
+           min-height: 100vh; display: flex; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1280px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; margin-bottom: 3rem; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em;
+               text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400;
+         letter-spacing: -0.02em; line-height: 1.15; color: var(--color-ink); margin-bottom: 2rem; }
+    h2 { font-family: var(--font-serif); font-size: 1.35rem; font-weight: 400; color: var(--color-ink); margin-bottom: 0.75rem; }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Sequence · SeatMapDemoViewModel · BookingService</p>
+    <h1>Workflow bán vé tại quầy (Staff)</h1>
+
+    <h2>① Chọn suất và ghế</h2>
+    <div class="diagram-container">
+    <svg viewBox="0 0 1280 624" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ban-ve-chon-ghe-title ban-ve-chon-ghe-desc">
+      <title id="ban-ve-chon-ghe-title">Bán vé ① – chọn suất và ghế</title>
+      <desc id="ban-ve-chon-ghe-desc">Nhân viên mở màn bán vé, ViewModel lấy suất hôm nay và sơ đồ ghế từ BookingService, rồi tra khách thành viên qua CustomerService nếu có số điện thoại.</desc>
+      <defs>
+        <marker id="ban-ve-chon-ghe-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+        <marker id="ban-ve-chon-ghe-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        <marker id="ban-ve-chon-ghe-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+      </defs>
+      <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+      <!-- Fragment: OPT -->
+      <rect x="80" y="432" width="868" height="128" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+      <rect x="80" y="432" width="40" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+      <text x="100" y="444" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">OPT</text>
+      <text x="128" y="444" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">[khách thành viên]</text>
+      <line x1="140" y1="128" x2="140" y2="592" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="400" y1="128" x2="400" y2="592" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="660" y1="128" x2="660" y2="592" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="920" y1="128" x2="920" y2="592" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="1140" y1="128" x2="1140" y2="592" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <rect x="396" y="168" width="8" height="376" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+      <rect x="656" y="208" width="8" height="64" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+      <rect x="656" y="344" width="8" height="24" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+      <rect x="916" y="512" width="8" height="24" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+      <rect x="1136" y="248" width="8" height="16" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+      <line x1="140" y1="176" x2="396" y2="176" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-chon-ghe-arrow)"/>
+      <line x1="404" y1="216" x2="656" y2="216" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-chon-ghe-arrow)"/>
+      <line x1="664" y1="256" x2="1136" y2="256" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-chon-ghe-arrow)"/>
+      <line x1="140" y1="312" x2="396" y2="312" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-chon-ghe-arrow)"/>
+      <line x1="404" y1="352" x2="656" y2="352" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-chon-ghe-arrow)"/>
+      <line x1="140" y1="400" x2="396" y2="400" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-chon-ghe-arrow)"/>
+      <line x1="140" y1="488" x2="396" y2="488" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-chon-ghe-arrow)"/>
+      <line x1="404" y1="528" x2="916" y2="528" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-chon-ghe-arrow)"/>
+      <rect x="228" y="156" width="80" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="268" y="165" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">MỞ MÀN BÁN VÉ</text>
+      <rect x="474" y="196" width="112" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="530" y="205" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">GetTodayShowtimes()</text>
+      <rect x="724" y="236" width="112" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="780" y="245" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">SELECT SUẤT HÔM NAY</text>
+      <rect x="240" y="292" width="56" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="268" y="301" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CHỌN SUẤT</text>
+      <rect x="458" y="332" width="144" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="530" y="341" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">GetSeats + GetSoldSeatIds</text>
+      <rect x="228" y="380" width="80" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="268" y="389" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CHỌN / BỎ GHẾ</text>
+      <rect x="242" y="468" width="52" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="268" y="477" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">NHẬP SĐT</text>
+      <rect x="462" y="508" width="132" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="528" y="517" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">FindByPhone → tên, điểm</text>
+      <!-- Actor: Nhân viên -->
+      <rect x="52" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="52" y="72" width="176" height="56" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+      <rect x="60" y="80" width="32" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+      <text x="76" y="89" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STAFF</text>
+      <text x="140" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Nhân viên</text>
+      <text x="140" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">tại quầy</text>
+      <!-- Actor: SeatMapDemoViewModel -->
+      <rect x="312" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="312" y="72" width="176" height="56" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <rect x="320" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+      <text x="334" y="89" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">VM</text>
+      <text x="400" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">SeatMapDemoViewModel</text>
+      <text x="400" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Bán vé & Chọn ghế</text>
+      <!-- Actor: BookingService -->
+      <rect x="572" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="572" y="72" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="580" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="594" y="89" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SVC</text>
+      <text x="660" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">BookingService</text>
+      <text x="660" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Services/</text>
+      <!-- Actor: CustomerService -->
+      <rect x="832" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="832" y="72" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="840" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="854" y="89" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SVC</text>
+      <text x="920" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">CustomerService</text>
+      <text x="920" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Services/</text>
+      <!-- Actor: SQL Server -->
+      <rect x="1052" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="1052" y="72" width="176" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <rect x="1060" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+      <text x="1074" y="89" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+      <text x="1140" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">SQL Server</text>
+      <text x="1140" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">CINEMADB</text>
+    </svg>
+    </div>
+
+    <h2>② Thanh toán và ghi đơn</h2>
+    <div class="diagram-container">
+    <svg viewBox="0 0 1280 864" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ban-ve-thanh-toan-title ban-ve-thanh-toan-desc">
+      <title id="ban-ve-thanh-toan-title">Bán vé ② – thanh toán và ghi đơn</title>
+      <desc id="ban-ve-thanh-toan-desc">BookingService tạo đơn trong một transaction: kiểm tra điều kiện, ghi BOOKING và TICKET, cập nhật điểm khách, rồi COMMIT và báo ViewModel, hoặc ROLLBACK khi ghế đã bị bán ở quầy khác.</desc>
+      <defs>
+        <marker id="ban-ve-thanh-toan-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+        <marker id="ban-ve-thanh-toan-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        <marker id="ban-ve-thanh-toan-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+      </defs>
+      <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+      <!-- Fragment: ALT -->
+      <rect x="104" y="432" width="1072" height="316" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+      <rect x="104" y="432" width="40" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+      <text x="124" y="444" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">ALT</text>
+      <text x="152" y="444" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">[thành công]</text>
+      <line x1="112" y1="624" x2="1168" y2="624" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,3"/>
+      <text x="116" y="640" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">[else · trùng ghế – SqlException 2601/2627]</text>
+      <line x1="160" y1="128" x2="160" y2="776" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="480" y1="128" x2="480" y2="776" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="800" y1="128" x2="800" y2="776" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="1120" y1="128" x2="1120" y2="776" stroke="rgba(45,49,66,0.22)" stroke-width="1" stroke-dasharray="3,3"/>
+      <rect x="476" y="168" width="8" height="544" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+      <rect x="796" y="208" width="8" height="472" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+      <line x1="160" y1="176" x2="476" y2="176" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <line x1="484" y1="216" x2="796" y2="216" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <line x1="804" y1="256" x2="1120" y2="256" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <line x1="804" y1="360" x2="1120" y2="360" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <line x1="804" y1="400" x2="1120" y2="400" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <line x1="804" y1="480" x2="1120" y2="480" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <line x1="796" y1="520" x2="484" y2="520" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <line x1="796" y1="560" x2="484" y2="560" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ban-ve-thanh-toan-arrow-open)"/>
+      <line x1="476" y1="600" x2="160" y2="600" stroke="#bf4520" stroke-width="1.4" marker-end="url(#ban-ve-thanh-toan-arrow-accent)"/>
+      <line x1="804" y1="672" x2="1120" y2="672" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <line x1="476" y1="712" x2="160" y2="712" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <rect x="226" y="156" width="184" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="318" y="165" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">TIỀN MẶT / QR / THẺ · THANH TOÁN</text>
+      <rect x="588" y="196" width="104" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="640" y="205" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CreateBooking(...)</text>
+      <rect x="930" y="236" width="64" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="962" y="245" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">BEGIN TRAN</text>
+      <rect x="870" y="340" width="184" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="962" y="349" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">INSERT BOOKING → TICKET từng ghế</text>
+      <rect x="898" y="380" width="128" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="962" y="389" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">UPDATE CUSTOMER Points</text>
+      <rect x="942" y="460" width="40" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="962" y="469" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">COMMIT</text>
+      <rect x="616" y="500" width="48" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="640" y="509" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">Booking</text>
+      <rect x="578" y="540" width="124" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="640" y="549" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">NotifyBookingsChanged</text>
+      <rect x="248" y="580" width="140" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="318" y="589" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">MÃ ĐƠN · IN VÉ · XÓA ĐƠN</text>
+      <rect x="936" y="652" width="52" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="962" y="661" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">ROLLBACK</text>
+      <rect x="224" y="692" width="188" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="318" y="701" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">GHẾ VỪA BÁN Ở QUẦY KHÁC → TẢI LẠI</text>
+      <!-- Note -->
+      <rect x="816" y="272" width="360" height="58" rx="4" fill="#ffffff" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+      <text x="828" y="292" fill="#2d3142" font-size="9" font-family="'Geist', sans-serif" font-weight="600">Kiểm tra trong transaction:</text>
+      <text x="828" y="306" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Staff đang hoạt động · suất chưa bắt đầu · ca chưa chốt</text>
+      <text x="828" y="320" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">giá ghế khớp · điểm dùng hợp lệ · tiền đủ</text>
+      <!-- Actor: Nhân viên -->
+      <rect x="72" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="72" y="72" width="176" height="56" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+      <rect x="80" y="80" width="32" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+      <text x="96" y="89" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STAFF</text>
+      <text x="160" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Nhân viên</text>
+      <text x="160" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">tại quầy</text>
+      <!-- Actor: SeatMapDemoViewModel -->
+      <rect x="392" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="392" y="72" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="400" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="414" y="89" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">VM</text>
+      <text x="480" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">SeatMapDemoViewModel</text>
+      <text x="480" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Bán vé & Chọn ghế</text>
+      <!-- Actor: BookingService -->
+      <rect x="712" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="712" y="72" width="176" height="56" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <rect x="720" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+      <text x="734" y="89" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SVC</text>
+      <text x="800" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">BookingService</text>
+      <text x="800" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">CreateBooking</text>
+      <!-- Actor: SQL Server -->
+      <rect x="1032" y="72" width="176" height="56" rx="6" fill="#f5f5f5"/>
+      <rect x="1032" y="72" width="176" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <rect x="1040" y="80" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+      <text x="1054" y="89" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+      <text x="1120" y="104" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">SQL Server</text>
+      <text x="1120" y="119" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">CINEMADB</text>
+      <!-- Legend -->
+      <line x1="40" y1="808" x2="1240" y2="808" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <text x="40" y="824" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">CHÚ GIẢI</text>
+      <line x1="40" y1="842" x2="68" y2="842" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <text x="76" y="844" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Gọi hàm / thao tác</text>
+      <line x1="208" y1="842" x2="236" y2="842" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ban-ve-thanh-toan-arrow)"/>
+      <text x="244" y="844" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Trả về</text>
+      <line x1="316" y1="842" x2="344" y2="842" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#ban-ve-thanh-toan-arrow-open)"/>
+      <text x="352" y="844" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Sự kiện (không chờ)</text>
+      <line x1="488" y1="842" x2="516" y2="842" stroke="#bf4520" stroke-width="1.4" marker-end="url(#ban-ve-thanh-toan-arrow-accent)"/>
+      <text x="524" y="844" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Kết quả chính</text>
+    </svg>
+    </div>
+  </div>
+</body>
+</html>
