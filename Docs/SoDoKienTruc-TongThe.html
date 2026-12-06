@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kiến trúc tổng thể – UIT Cinema</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1280px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Kiến trúc · WPF .NET 10 · MVVM · ADO.NET</p>
+    <h1>Kiến trúc tổng thể – UIT Cinema</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="SoDoKienTruc-TongThe-title SoDoKienTruc-TongThe-desc">
+        <title id="SoDoKienTruc-TongThe-title">Kiến trúc tổng thể – UIT Cinema</title>
+        <desc id="SoDoKienTruc-TongThe-desc">Sơ đồ kiến trúc MVVM của app bán vé: View gắn ViewModel qua DataContext, ViewModel gọi tầng Service, Service truy vấn SQL Server qua Db.cs và dùng các helper chung.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-start" markerWidth="8" markerHeight="6" refX="1" refY="3" orient="auto"><polygon points="8 0, 0 3, 8 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Zones -->
+        <rect x="104" y="64" width="792" height="112" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="116" y="68" width="112" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="172" y="77" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">VIEW · VIEWS/*.XAML</text>
+        <rect x="104" y="224" width="792" height="112" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="116" y="228" width="136" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="184" y="237" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">VIEWMODEL · VIEWMODELS/</text>
+
+        <!-- Arrows (drawn before nodes) -->
+        <path d="M 220,160 V 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 500,160 V 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 780,160 V 256" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 976,288 H 880" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <path d="M 680,288 H 600" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 176,320 V 416" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 272,320 V 352 Q 272,360 280,360 H 412 Q 420,360 420,368 V 416" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 448,320 V 380 Q 448,388 440,388 H 428 A 8,8 0 0,0 412,388 H 256 Q 248,388 248,396 V 416" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 500,320 V 416" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M 552,320 V 352 Q 552,360 560,360 H 712 Q 720,360 720,368 V 416" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-start="url(#arrow-start)" marker-end="url(#arrow)"/>
+        <path d="M 500,480 V 544" fill="none" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <path d="M 400,464 H 368 Q 360,464 360,472 V 568 Q 360,576 352,576 H 320" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Arrow labels -->
+        <rect x="228" y="202" width="64" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="260" y="211" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DATACONTEXT</text>
+        <rect x="508" y="202" width="64" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="540" y="211" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DATACONTEXT</text>
+        <rect x="788" y="202" width="64" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="820" y="211" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DATACONTEXT</text>
+        <rect x="890" y="268" width="76" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="928" y="277" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">TẠO + FACTORY</text>
+        <rect x="608" y="268" width="64" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="640" y="277" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CURRENTPAGE</text>
+        <rect x="594" y="340" width="84" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="636" y="349" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">ĐĂNG KÝ / PHÁT</text>
+        <rect x="508" y="506" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="536" y="515" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DB.OPEN()</text>
+
+        <!-- Node: LoginWindow -->
+        <rect x="120" y="96" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="120" y="96" width="200" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="128" y="104" width="28" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="142" y="113" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">XAML</text>
+        <text x="220" y="134" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">LoginWindow</text>
+        <text x="220" y="150" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">cửa sổ đăng nhập</text>
+        <!-- Node: Các màn con -->
+        <rect x="400" y="96" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="400" y="96" width="200" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="408" y="104" width="28" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="422" y="113" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">XAML</text>
+        <text x="500" y="134" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Các màn con</text>
+        <text x="500" y="150" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Dashboard · SeatMap · Revenue…</text>
+        <!-- Node: MainWindow -->
+        <rect x="680" y="96" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="680" y="96" width="200" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="688" y="104" width="28" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="702" y="113" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">XAML</text>
+        <text x="780" y="134" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">MainWindow</text>
+        <text x="780" y="150" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">khung app + menu</text>
+        <!-- Node: LoginViewModel -->
+        <rect x="120" y="256" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="120" y="256" width="200" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="128" y="264" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="142" y="273" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">VM</text>
+        <text x="220" y="294" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">LoginViewModel</text>
+        <text x="220" y="310" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">đăng nhập · nhớ tài khoản</text>
+        <!-- Node: ViewModel từng màn -->
+        <rect x="400" y="256" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="400" y="256" width="200" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="408" y="264" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="422" y="273" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">VM</text>
+        <text x="500" y="294" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ViewModel từng màn</text>
+        <text x="500" y="310" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">SeatMapDemoVM, RevenueVM…</text>
+        <!-- Node: MainViewModel -->
+        <rect x="680" y="256" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="680" y="256" width="200" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="688" y="264" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="702" y="273" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">VM</text>
+        <text x="780" y="294" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">MainViewModel</text>
+        <text x="780" y="310" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">điều hướng + phân quyền</text>
+        <!-- Node: App.xaml.cs -->
+        <rect x="976" y="256" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="976" y="256" width="200" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="984" y="264" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="998" y="273" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ROOT</text>
+        <text x="1076" y="294" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">App.xaml.cs</text>
+        <text x="1076" y="310" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">composition root</text>
+        <!-- Node: AppSession -->
+        <rect x="120" y="416" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="120" y="416" width="200" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="128" y="424" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="146" y="433" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HELPER</text>
+        <text x="220" y="454" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">AppSession</text>
+        <text x="220" y="470" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">CurrentUser · IsAdmin</text>
+        <!-- Node: Services/ -->
+        <rect x="400" y="416" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="400" y="416" width="200" height="64" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <rect x="408" y="424" width="44" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+        <text x="430" y="433" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SERVICE</text>
+        <text x="500" y="454" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Services/</text>
+        <text x="500" y="470" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Account · Booking · Shift…</text>
+        <!-- Node: IDataChangeNotifier -->
+        <rect x="680" y="416" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="680" y="416" width="200" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="688" y="424" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="706" y="433" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HELPER</text>
+        <text x="780" y="454" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">IDataChangeNotifier</text>
+        <text x="780" y="470" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">RoomsChanged · BookingsChanged</text>
+        <!-- Node: PasswordHasher -->
+        <rect x="120" y="544" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="120" y="544" width="200" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="128" y="552" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="146" y="561" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HELPER</text>
+        <text x="220" y="582" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">PasswordHasher</text>
+        <text x="220" y="598" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">BCrypt</text>
+        <!-- Node: SQL Server · CINEMADB -->
+        <rect x="400" y="544" width="200" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="400" y="544" width="200" height="64" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="408" y="552" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+        <text x="422" y="561" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+        <text x="500" y="582" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">SQL Server · CINEMADB</text>
+        <text x="500" y="598" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">qua Data/Db.cs · ADO.NET</text>
+
+        <!-- Legend strip -->
+        <line x1="40" y1="644" x2="1240" y2="644" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="660" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">CHÚ GIẢI</text>
+        <rect x="40" y="676" width="14" height="10" rx="2" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <text x="60" y="684" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">View (XAML)</text>
+        <rect x="160" y="676" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="180" y="684" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">ViewModel / khởi tạo</text>
+        <rect x="316" y="676" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="336" y="684" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Service – nghiệp vụ</text>
+        <rect x="468" y="676" width="14" height="10" rx="2" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="488" y="684" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Helper dùng chung</text>
+        <rect x="612" y="676" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="632" y="684" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Cơ sở dữ liệu</text>
+        <line x1="744" y1="682" x2="772" y2="682" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="780" y="684" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Gọi / phụ thuộc</text>
+        <line x1="892" y1="682" x2="920" y2="682" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text x="928" y="684" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Truy vấn SQL</text>
+        <line x1="1028" y1="682" x2="1056" y2="682" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="1064" y="684" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Khởi tạo / sự kiện</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>
