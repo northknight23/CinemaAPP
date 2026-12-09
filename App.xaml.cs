@@ -30,7 +30,7 @@ namespace CinemaAPP
         private static ObservableObject? CreatePageViewModel(string pageId, bool isAdmin) => pageId switch
         {
             "Overview" => isAdmin ? new DashboardViewModel() : new StaffDashboardViewModel(),
-            "Tickets" => new SeatMapDemoViewModel(bookingService, dataNotifier, timerFactory),
+            "Tickets" => new SeatMapViewModel(bookingService, dataNotifier, timerFactory),
             "Transactions" => new TransactionsViewModel(),
             "MyShift" => new MyShiftViewModel(),
             "Customers" => new CustomerManagementViewModel(),
