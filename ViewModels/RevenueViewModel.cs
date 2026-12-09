@@ -215,6 +215,7 @@ namespace CinemaAPP.ViewModels
             }
             catch (Exception)
             {
+                if (version != loadVersion) return;
                 ClearData();
                 Message = "Không kết nối được cơ sở dữ liệu. Kiểm tra SQL Server rồi bấm Tải lại.";
             }

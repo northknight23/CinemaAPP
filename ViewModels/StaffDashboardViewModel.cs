@@ -19,8 +19,7 @@ namespace CinemaAPP.ViewModels
             { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 
         // Khách vừa tra cứu: giữ trong cả phiên làm việc (đổi màn rồi quay lại vẫn còn)
-        private static readonly Dictionary<string, ObservableCollection<Customer>> lookupsByUser = new();
-        private ObservableCollection<Customer> recentLookups => lookupsByUser.TryGetValue(StaffUsername, out var list) ? list : lookupsByUser[StaffUsername] = new();
+       private ObservableCollection<Customer> recentLookups => AppSession.RecentLookups;
         private readonly ShowtimeService dashboard = new();
         private readonly BookingService booking = new();
         private readonly CustomerService customers = new();
@@ -140,18 +139,19 @@ namespace CinemaAPP.ViewModels
         // ================= Tải dữ liệu =================
         private async Task LoadAsync(bool quiet = false)
         {
+            
             if (isBusy) return;
             isBusy = true;
             if (!quiet) IsLoading = true;
             DateTime from = ShiftDay, to = ShiftDay.AddDays(1);
             try
             {
-                var result = await Task.Run(() => (
-                    shows: dashboard.GetRange(from, to),
-                    sales: booking.GetSales(from, to),
-                    shift: shifts.GetForStaff(from, StaffUsername)));
-                Fill(result.shows, result.sales.Select(b => new SaleRecord(b)).ToList(), DateTime.Now);
-                currentShift = result.shift;
+                Task<List<Showtime>> showsTask = Task.Run(() => dashboard.GetRange(from, to));
+                Task<List<Booking>> salesTask = Task.Run(() => booking.GetSales(from, to));
+                Task<ShiftHandover?> shiftTask = Task.Run(() => shifts.GetForStaff(from, StaffUsername));
+                await Task.WhenAll(showsTask, salesTask,shiftTask);
+                Fill(showsTask.Result, salesTask.Result.Select(b => new SaleRecord(b)).ToList(), DateTime.Now);
+                currentShift = shiftTask.Result;
                 OnPropertyChanged(nameof(ShiftStatusKind));
                 OnPropertyChanged(nameof(ShiftStatusText));
                 OnPropertyChanged(nameof(ShiftStatusTone));
@@ -210,8 +210,10 @@ namespace CinemaAPP.ViewModels
         }
 
         // ================= Tra cứu khách =================
+        private int lookupVersion;
         private async Task LookupAsync()
         {
+            int version = ++lookupVersion;
             LookupResult = null;
             IsLookupError = false;
             string phone = new string(PhoneQuery.Where(char.IsDigit).ToArray());
@@ -221,6 +223,7 @@ namespace CinemaAPP.ViewModels
             try
             {
                 Customer? c = await Task.Run(() => customers.FindByPhone(phone));
+                if (version != lookupVersion) return;
                 if (c == null) { LookupMessage = $"Không có khách thành viên nào dùng số {phone}."; return; }
 
                 LookupResult = c;
@@ -232,6 +235,7 @@ namespace CinemaAPP.ViewModels
             }
             catch (Exception)
             {
+                if (version != lookupVersion) return;
                 IsLookupError = true;
                 LookupMessage = "Không kết nối được cơ sở dữ liệu để tra cứu.";
             }
