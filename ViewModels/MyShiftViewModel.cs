@@ -375,7 +375,12 @@ namespace CinemaAPP.ViewModels
                 Message = "Cần đăng nhập tài khoản nhân viên để nộp báo cáo chốt ca.";
                 return;
             }
-            decimal counted = Format.TryParseMoney(CountedCashText)!.Value;
+            if (Format.TryParseMoney(CountedCashText) is not decimal counted)
+            {
+                IsMessageError = true;
+                Message = "Số tiền mặt đếm thực tế không hợp lệ (chỉ nhập số nguyên không âm).";
+                return;
+            }
             DateTime day = ShiftDay;
             string note = ShiftNote.Trim();
 
@@ -407,9 +412,10 @@ namespace CinemaAPP.ViewModels
             decimal? counted = Format.TryParseMoney(CountedCashText);
             if (counted == null)
             {
-                DiffKind = "";
-                DiffLabel = "Chênh lệch";
-                DiffText = "—";
+                bool invalid = !string.IsNullOrWhiteSpace(CountedCashText);
+                DiffKind = invalid ? "Short" : "";
+                DiffLabel = invalid ? "Số tiền không hợp lệ" : "Chênh lệch";
+                DiffText = invalid ? "Nhập số ≥ 0" : "—";
                 return;
             }
             decimal diff = counted.Value - systemCash;

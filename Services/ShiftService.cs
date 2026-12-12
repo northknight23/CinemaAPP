@@ -74,12 +74,15 @@ namespace CinemaAPP.Services
 
             
             using (var accountCmd = new SqlCommand(
-                "SELECT 1 FROM ACCOUNT WHERE AccountID = @ID AND AccountRole = N'Staff' AND IsActive = 1", conn, tx))
+                "SELECT CAST(SYSDATETIME() AS DATE) FROM ACCOUNT WHERE AccountID = @ID AND AccountRole = N'Staff' AND IsActive = 1", conn, tx))
             {
                 accountCmd.Parameters.Add("@ID", SqlDbType.Int).Value = staffAccountId;
 
-                if (accountCmd.ExecuteScalar() == null)
+                object? serverDateObj = accountCmd.ExecuteScalar();
+                if (serverDateObj is not DateTime serverToday)
                     throw new InvalidOperationException("Cần đăng nhập tài khoản nhân viên đang hoạt động để nộp chốt ca.");
+                if (shiftDate != serverToday.Date)
+                    throw new InvalidOperationException("Chỉ được nộp báo cáo chốt ca cho ngày hôm nay.");
             }
 
             using (var checkCmd = new SqlCommand(
@@ -126,11 +129,14 @@ namespace CinemaAPP.Services
             using var tx = conn.BeginTransaction(IsolationLevel.Serializable);
 
             using (var adminCmd = new SqlCommand(
-                "SELECT 1 FROM ACCOUNT WHERE AccountID = @ID AND AccountRole = N'Admin' AND IsActive = 1", conn, tx))
+                "SELECT CAST(SYSDATETIME() AS DATE) FROM ACCOUNT WHERE AccountID = @ID AND AccountRole = N'Admin' AND IsActive = 1", conn, tx))
             {
                 adminCmd.Parameters.Add("@ID", SqlDbType.Int).Value = adminAccountId;
-                if (adminCmd.ExecuteScalar() == null)
+                object? serverDateObj = adminCmd.ExecuteScalar();
+                if (serverDateObj is not DateTime serverToday)
                     throw new InvalidOperationException("Chỉ tài khoản Quản trị viên đang hoạt động mới được xác nhận bàn giao.");
+                if (shiftDate > serverToday.Date)
+                    throw new InvalidOperationException("Không thể xác nhận bàn giao cho ngày tương lai.");
             }
 
             int staffAccountId;

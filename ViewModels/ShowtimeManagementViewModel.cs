@@ -575,8 +575,11 @@ namespace CinemaAPP.ViewModels
             DateTime start = formDate.Date + time;
             if (start <= DateTime.Now) { FormError = "Giờ bắt đầu đã qua, chọn giờ muộn hơn."; return; }
 
-            decimal price = Format.TryParseMoney(formPrice) ?? 0;
-            if (price <= 0) { FormError = "Giá vé cơ bản phải lớn hơn 0."; return; }
+            if (Format.TryParseMoney(formPrice) is not decimal price || price <= 0)
+            {
+                FormError = "Giá vé cơ bản phải là số nguyên dương hợp lệ (ví dụ 75.000).";
+                return;
+            }
             if (price > 1_000_000) { FormError = "Giá vé cơ bản quá lớn, kiểm tra lại (tối đa 1.000.000 đ)."; return; }
             if (formFormat == "IMAX" && !formRoom.IsImax) { FormError = "Định dạng IMAX chỉ chiếu được ở phòng IMAX."; return; }
 

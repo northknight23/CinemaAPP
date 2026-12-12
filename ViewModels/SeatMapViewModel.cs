@@ -219,8 +219,11 @@ namespace CinemaAPP.ViewModels
                     OnPropertyChanged(nameof(IsPaidTicket));
             }
         }
+        public bool IsCashValid => string.IsNullOrWhiteSpace(CashText) || Format.TryParseMoney(CashText) != null;
+
         public bool IsPaidTicket => PreviewTicket?.Sale != null;
-        public bool CanPay => !IsBusy && !IsShiftClosed && CurrentShowtime.CanSell && SelectedCount > 0 && IsRedemptionValid && (Method != PaymentMethod.Cash || Cash >= Total);
+        public bool CanPay => !IsBusy && !IsShiftClosed && CurrentShowtime.CanSell && SelectedCount > 0 && IsRedemptionValid
+            && (Method != PaymentMethod.Cash || (IsCashValid && Cash >= Total));
         // Đang xem vé của đơn đã thanh toán và chưa bị hủy
         private bool CanPrint => PreviewTicket is { Sale: { IsCancelled: false } };
 
@@ -251,9 +254,9 @@ namespace CinemaAPP.ViewModels
                     ShowMessage(ShiftClosedNotice, true);
                     return;
                 }
-                if (CurrentShowtime.StartTime <= DateTime.Now)
+                if (!CurrentShowtime.CanSell)
                 {
-                    ShowMessage("Suất đã bắt đầu, hãy chọn suất khác.", true);
+                    ShowMessage("Suất đã bắt đầu, chuyển sang ngày khác hoặc không còn mở bán. Hãy chọn suất khác.", true);
                     return;
                 }
                 seat.IsSelected = !seat.IsSelected;
@@ -403,7 +406,7 @@ namespace CinemaAPP.ViewModels
                     Message = "";
                 }
 
-                // 1. Đồng bộ danh sách phim & suất chiếu hôm nay (giá, giờ, phòng, định dạng, ghế trống...)
+                // 1. Đồng bộ danh sách phim & suất chiếu hôm nay (poster, thể loại, độ tuổi, giá, giờ, phòng, định dạng, ghế trống...)
                 int oldRoomId = CurrentShowtime.RoomID;
                 decimal oldBasePrice = CurrentShowtime.BasePrice;
                 DateTime oldStartTime = CurrentShowtime.StartTime;
@@ -411,6 +414,7 @@ namespace CinemaAPP.ViewModels
                 string oldRoomName = CurrentShowtime.RoomName;
                 string oldShowFormat = CurrentShowtime.ShowFormat;
                 string oldAudioType = CurrentShowtime.AudioType;
+                string oldAgeRating = Movies.FirstOrDefault(m => m.Showtimes.Contains(CurrentShowtime))?.AgeRating ?? "";
 
                 var currentFlat = Movies.SelectMany(m => m.Showtimes).ToList();
                 var currentIds = currentFlat.Select(s => s.ShowtimeID).ToList();
@@ -419,12 +423,25 @@ namespace CinemaAPP.ViewModels
                 var lookup = latestFlat.ToDictionary(s => s.ShowtimeID);
 
                 bool sameStructure = currentIds.SequenceEqual(latestIds)
+                    && Movies.Select(m => m.MovieID).SequenceEqual(latestMovies.Select(m => m.MovieID))
                     && currentFlat.All(existing =>
                         lookup.TryGetValue(existing.ShowtimeID, out var src)
                         && existing.MovieTitle == src.MovieTitle);
 
                 if (sameStructure)
                 {
+                    var movieLookup = latestMovies.ToDictionary(m => m.MovieID);
+                    foreach (var existingMovie in Movies)
+                    {
+                        if (movieLookup.TryGetValue(existingMovie.MovieID, out var srcMovie))
+                        {
+                            existingMovie.Title = srcMovie.Title;
+                            existingMovie.AgeRating = srcMovie.AgeRating;
+                            existingMovie.Genre = srcMovie.Genre;
+                            existingMovie.DurationMin = srcMovie.DurationMin;
+                            existingMovie.PosterPath = srcMovie.PosterPath;
+                        }
+                    }
                     foreach (var existing in currentFlat)
                     {
                         var src = lookup[existing.ShowtimeID];
@@ -450,7 +467,29 @@ namespace CinemaAPP.ViewModels
                         if (parent != null) parent.IsCurrent = true;
                         CurrentShowtime = restored;
                     }
-                    else if (currentShowId == 0)
+                    else if (currentShowId > 0)
+                    {
+                        // Suất đang chọn đã bị chuyển sang ngày khác, bị hủy hoặc phim ngừng chiếu -> xóa sơ đồ và chặn thanh toán ngay
+                        Rows.Clear();
+                        TotalSeats = 0;
+                        CurrentShowtime = new ShowtimeOption();
+                        OnPropertyChanged(nameof(TotalSeats));
+                        OnPropertyChanged(nameof(StandardPrice));
+                        OnPropertyChanged(nameof(VipPrice));
+                        OnPropertyChanged(nameof(CouplePrice));
+                        OnPropertyChanged(nameof(ShowtimeCount));
+                        if (!IsPaidTicket)
+                        {
+                            foreach (var s in SelectedSeats) s.IsSelected = false;
+                            SelectedSeats.Clear();
+                            UpdateSummary();
+                            ShowMessage("Suất chiếu đang chọn đã chuyển sang ngày khác hoặc không còn mở bán hôm nay. Vui lòng chọn suất khác.", true);
+                        }
+                        OnPropertyChanged(nameof(CanPay));
+                        CommandManager.InvalidateRequerySuggested();
+                        return;
+                    }
+                    else
                     {
                         var first = latestFlat.FirstOrDefault(s => s.CanSell);
                         if (first != null)
@@ -463,6 +502,7 @@ namespace CinemaAPP.ViewModels
                     OnPropertyChanged(nameof(ShowtimeCount));
                 }
 
+                string newAgeRating = Movies.FirstOrDefault(m => m.Showtimes.Contains(CurrentShowtime))?.AgeRating ?? "";
                 bool priceOrRoomChanged = currentShowId > 0
                     && CurrentShowtime.ShowtimeID == currentShowId
                     && (CurrentShowtime.BasePrice != oldBasePrice || CurrentShowtime.RoomID != oldRoomId);
@@ -472,7 +512,8 @@ namespace CinemaAPP.ViewModels
                         || CurrentShowtime.DurationMin != oldDurationMin
                         || CurrentShowtime.RoomName != oldRoomName
                         || CurrentShowtime.ShowFormat != oldShowFormat
-                        || CurrentShowtime.AudioType != oldAudioType);
+                        || CurrentShowtime.AudioType != oldAudioType
+                        || newAgeRating != oldAgeRating);
 
                 if (priceOrRoomChanged)
                 {
@@ -870,12 +911,24 @@ namespace CinemaAPP.ViewModels
                 ? $"+{TicketRewards.Calculate(SelectedSeats.Select(s => (s.Type, s.Price)), DiscountAmount)} điểm" : "—";
         }
 
-        // Tiền khách đưa chỉ lấy các chữ số (gõ "200.000" hay "200000" đều được).
+        // Tiền khách đưa phải là số nguyên không âm hợp lệ (vd "200.000" hay "200000").
         private void UpdateChange()
         {
-            Cash = Format.TryParseMoney(CashText) ?? 0;
-            IsCashShort = Cash > 0 && Cash < Total;
-            ChangeText = IsCashShort ? "Còn thiếu " + Format.Money(Total - Cash) : Format.Money(Math.Max(0, Cash - Total));
+            decimal? parsed = Format.TryParseMoney(CashText);
+            bool hasText = !string.IsNullOrWhiteSpace(CashText);
+            Cash = parsed ?? 0;
+            if (hasText && parsed == null)
+            {
+                IsCashShort = true;
+                ChangeText = "Số tiền không hợp lệ";
+            }
+            else
+            {
+                IsCashShort = Cash > 0 && Cash < Total;
+                ChangeText = IsCashShort ? "Còn thiếu " + Format.Money(Total - Cash) : Format.Money(Math.Max(0, Cash - Total));
+            }
+            OnPropertyChanged(nameof(IsCashValid));
+            OnPropertyChanged(nameof(CanPay));
         }
 
         private void ShowMessage(string text, bool isError)

@@ -16,6 +16,7 @@ namespace CinemaAPP.ViewModels
         public int CancelledCount { get; init; }
         public decimal CancelledAmount { get; init; }
         public ShiftHandover? Shift { get; init; }   // null = chưa nộp chốt ca (hoặc đang xem nhiều ngày)
+        public DateTime? ShiftDate { get; init; }    // ngày duy nhất mà dòng đối soát này được nạp (null nếu đang xem nhiều ngày)
 
         public decimal Total => Cash + Transfer + Card + UnknownAmount;
         public bool IsHandedOver => Shift?.IsConfirmed == true;

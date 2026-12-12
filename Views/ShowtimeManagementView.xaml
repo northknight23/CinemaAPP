@@ -288,7 +288,7 @@
                                     <TextBlock Text="{Binding OnSaleSub}" Foreground="{DynamicResource InfoBrush}"/>
                                 </Border>
                             </WrapPanel>
-                            <TextBlock Text="Suất hôm nay, mai, kia được bán tại quầy" Style="{StaticResource KpiSub}"/>
+                            <TextBlock Text="Suất trong ngày hôm nay đang bán tại quầy" Style="{StaticResource KpiSub}"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
