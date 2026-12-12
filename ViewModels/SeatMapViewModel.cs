@@ -407,6 +407,9 @@ namespace CinemaAPP.ViewModels
                 }
 
                 // 1. Đồng bộ danh sách phim & suất chiếu hôm nay (poster, thể loại, độ tuổi, giá, giờ, phòng, định dạng, ghế trống...)
+                var oldMovie = Movies.FirstOrDefault(m => m.Showtimes.Contains(CurrentShowtime));
+                int oldMovieId = oldMovie?.MovieID ?? 0;
+                string oldMovieTitle = CurrentShowtime.MovieTitle;
                 int oldRoomId = CurrentShowtime.RoomID;
                 decimal oldBasePrice = CurrentShowtime.BasePrice;
                 DateTime oldStartTime = CurrentShowtime.StartTime;
@@ -414,7 +417,7 @@ namespace CinemaAPP.ViewModels
                 string oldRoomName = CurrentShowtime.RoomName;
                 string oldShowFormat = CurrentShowtime.ShowFormat;
                 string oldAudioType = CurrentShowtime.AudioType;
-                string oldAgeRating = Movies.FirstOrDefault(m => m.Showtimes.Contains(CurrentShowtime))?.AgeRating ?? "";
+                string oldAgeRating = oldMovie?.AgeRating ?? "";
 
                 var currentFlat = Movies.SelectMany(m => m.Showtimes).ToList();
                 var currentIds = currentFlat.Select(s => s.ShowtimeID).ToList();
@@ -502,7 +505,12 @@ namespace CinemaAPP.ViewModels
                     OnPropertyChanged(nameof(ShowtimeCount));
                 }
 
-                string newAgeRating = Movies.FirstOrDefault(m => m.Showtimes.Contains(CurrentShowtime))?.AgeRating ?? "";
+                var currentMovie = Movies.FirstOrDefault(m => m.Showtimes.Contains(CurrentShowtime));
+                int newMovieId = currentMovie?.MovieID ?? 0;
+                string newAgeRating = currentMovie?.AgeRating ?? "";
+                bool movieChanged = currentShowId > 0
+                    && CurrentShowtime.ShowtimeID == currentShowId
+                    && newMovieId != oldMovieId;
                 bool priceOrRoomChanged = currentShowId > 0
                     && CurrentShowtime.ShowtimeID == currentShowId
                     && (CurrentShowtime.BasePrice != oldBasePrice || CurrentShowtime.RoomID != oldRoomId);
@@ -513,6 +521,7 @@ namespace CinemaAPP.ViewModels
                         || CurrentShowtime.RoomName != oldRoomName
                         || CurrentShowtime.ShowFormat != oldShowFormat
                         || CurrentShowtime.AudioType != oldAudioType
+                        || CurrentShowtime.MovieTitle != oldMovieTitle
                         || newAgeRating != oldAgeRating);
 
                 if (priceOrRoomChanged)
@@ -542,7 +551,9 @@ namespace CinemaAPP.ViewModels
                             foreach (var s in SelectedSeats) s.IsSelected = false;
                             SelectedSeats.Clear();
                             UpdateSummary();
-                            ShowMessage(priceOrRoomChanged
+                            ShowMessage(movieChanged
+                                ? "Suất chiếu vừa được đổi sang phim khác, vui lòng xác nhận lại với khách và chọn lại ghế."
+                                : priceOrRoomChanged
                                 ? "Thông tin suất chiếu (giá/phòng) vừa được cập nhật, vui lòng chọn lại ghế."
                                 : "Sơ đồ ghế của phòng vừa được cập nhật, vui lòng chọn lại ghế.", true);
                         }
@@ -561,14 +572,21 @@ namespace CinemaAPP.ViewModels
                                 deselectedAny = true;
                             }
                         }
-                        if (deselectedAny)
+                        if (movieChanged && !IsPaidTicket && SelectedSeats.Count > 0)
+                        {
+                            foreach (var s in SelectedSeats) s.IsSelected = false;
+                            SelectedSeats.Clear();
+                            UpdateSummary();
+                            ShowMessage("Suất chiếu vừa được đổi sang phim khác, vui lòng xác nhận lại với khách và chọn lại ghế.", true);
+                        }
+                        else if (deselectedAny)
                         {
                             UpdateSummary();
                             ShowMessage("Một số ghế bạn đang chọn vừa được bán ở nơi khác.", true);
                         }
                     }
 
-                    if (!priceOrRoomChanged && metaChanged && !IsPaidTicket)
+                    if (!movieChanged && !priceOrRoomChanged && metaChanged && !IsPaidTicket)
                         RefreshTicket();
 
                     CurrentShowtime.FreeSeats = AllSeats().Where(s => !s.IsSold).Sum(s => s.SeatIDs.Count);

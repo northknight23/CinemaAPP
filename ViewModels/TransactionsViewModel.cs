@@ -87,7 +87,8 @@ namespace CinemaAPP.ViewModels
             {
                 if (SetProperty(ref selectedDate, value))
                 {
-                    // Vô hiệu hóa ngay trạng thái bàn giao của ngày cũ trong lúc đang tải ngày mới
+                    // Vô hiệu hóa ngay trạng thái hủy đơn & bàn giao của ngày cũ trong lúc đang tải ngày mới
+                    IsConfirmingCancel = false;
                     loadedRange = null;
                     IsLoading = true;
                     _ = RefreshAsync();
@@ -167,7 +168,13 @@ namespace CinemaAPP.ViewModels
             }
         }
 
+        private bool IsRangeSynced => !IsLoading && loadedRange != null && loadedRange == SelectedDate;
+
         public bool CanShowCancelBox => SelectedSale != null && !SelectedSale.IsCancelled && IsAdmin;
+
+        private bool CanCancelSelected => !IsBusy && IsRangeSynced && CanShowCancelBox
+            && SelectedReason != null && SelectedSale != null
+            && SelectedSale.CreatedAt >= loadedRange!.From && SelectedSale.CreatedAt < loadedRange.To;
 
         public string CancelSeatsText => SelectedSale?.CancelSeatsText ?? "";
         public string CancelRefundAmountText => SelectedSale?.AmountText ?? "";
@@ -237,8 +244,7 @@ namespace CinemaAPP.ViewModels
         public string DiffLabel { get => diffLabel; private set => SetProperty(ref diffLabel, value); }
         public string DiffKind { get => diffKind; private set => SetProperty(ref diffKind, value); }   // "", Even, Short, Over
 
-        public bool CanEditHandover => !IsBusy && !IsLoading
-            && loadedRange != null && loadedRange == SelectedDate && loadedRange.IsSingleDay
+        public bool CanEditHandover => !IsBusy && IsRangeSynced && loadedRange!.IsSingleDay
             && SelectedStaffRow is { IsHandedOver: false, ShiftDate: DateTime rowDate }
             && rowDate == loadedRange.From.Date;
         public string HandoverDoneText => IsLoading
@@ -277,9 +283,9 @@ namespace CinemaAPP.ViewModels
             StaffOptions = new List<string> { AllStaff };
 
             AskCancelCommand = new RelayCommand(_ => IsConfirmingCancel = true,
-                _ => !IsBusy && CanShowCancelBox && SelectedReason != null);
+                _ => CanCancelSelected);
             ConfirmCancelCommand = new AsyncRelayCommand(_ => CancelSelectedAsync(),
-                _ => !IsBusy && CanShowCancelBox && SelectedReason != null);
+                _ => CanCancelSelected);
             BackCommand = new RelayCommand(_ => IsConfirmingCancel = false);
             ConfirmHandoverCommand = new AsyncRelayCommand(_ => ConfirmHandoverAsync(),
                 _ => !IsBusy && CanEditHandover && Format.TryParseMoney(CountedCashText) != null);
@@ -423,7 +429,17 @@ namespace CinemaAPP.ViewModels
 
         private async Task CancelSelectedAsync()
         {
-            if (IsBusy || !CanShowCancelBox || SelectedSale == null || SelectedReason == null) return;
+            if (IsBusy) return;
+            if (!CanCancelSelected || SelectedSale == null || SelectedReason == null)
+            {
+                if (!IsRangeSynced)
+                {
+                    IsConfirmingCancel = false;
+                    IsMessageError = true;
+                    Message = "Dữ liệu ngày giao dịch đang được tải lại. Hãy chọn lại đơn sau khi tải xong.";
+                }
+                return;
+            }
             SaleRecord sale = SelectedSale;
             string reason = SelectedReason;
             int actorId = AppSession.CurrentUser?.AccountID ?? 0;
