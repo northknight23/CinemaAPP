@@ -272,8 +272,8 @@
                         <DataTemplate DataType="{x:Type vm:StaffDashboardViewModel}">
                             <views:StaffDashboardView/>
                         </DataTemplate>
-                        <DataTemplate DataType="{x:Type vm:SeatMapDemoViewModel}">
-                            <views:SeatMapDemoView/>
+                        <DataTemplate DataType="{x:Type vm:SeatMapViewModel}">
+                            <views:SeatMapView/>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type vm:TransactionsViewModel}">
                             <views:TransactionsView/>

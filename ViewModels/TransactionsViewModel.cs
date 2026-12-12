@@ -21,6 +21,40 @@ namespace CinemaAPP.ViewModels
     {
         private readonly BookingService bookingService = new();
         private readonly ShiftService shiftService = new();
+        private List<SaleRecord> cachedSales = new();
+        private Dictionary<string, ShiftHandover> cachedShiftMap = new(StringComparer.OrdinalIgnoreCase);
+        private DateRange? loadedRange;
+        private long loadVersion;
+
+        private bool isLoading;
+        public bool IsLoading
+        {
+            get => isLoading;
+            private set
+            {
+                if (SetProperty(ref isLoading, value))
+                {
+                    OnPropertyChanged(nameof(CanEditHandover));
+                    OnPropertyChanged(nameof(HandoverDoneText));
+                    CommandManager.InvalidateRequerySuggested();
+                }
+            }
+        }
+
+        private bool isBusy;
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set
+            {
+                if (SetProperty(ref isBusy, value))
+                {
+                    OnPropertyChanged(nameof(CanEditHandover));
+                    CommandManager.InvalidateRequerySuggested();
+                }
+            }
+        }
+
         public const string AllStaff = "Tất cả nhân viên";
         public const string AllMethods = "Tất cả thanh toán";
 
@@ -46,16 +80,29 @@ namespace CinemaAPP.ViewModels
         public List<string> MethodOptions { get; } = new() { AllMethods, "Tiền mặt", "Chuyển khoản", "Thẻ" };
 
         private DateRange selectedDate;
-        public DateRange SelectedDate { get => selectedDate; set { if (SetProperty(ref selectedDate, value)) Refresh(); } }
+        public DateRange SelectedDate
+        {
+            get => selectedDate;
+            set
+            {
+                if (SetProperty(ref selectedDate, value))
+                {
+                    // Vô hiệu hóa ngay trạng thái bàn giao của ngày cũ trong lúc đang tải ngày mới
+                    loadedRange = null;
+                    IsLoading = true;
+                    _ = RefreshAsync();
+                }
+            }
+        }
 
         private string selectedStaffFilter = AllStaff;
-        public string SelectedStaffFilter { get => selectedStaffFilter; set { if (SetProperty(ref selectedStaffFilter, value)) Refresh(); } }
+        public string SelectedStaffFilter { get => selectedStaffFilter; set { if (SetProperty(ref selectedStaffFilter, value)) ApplyFilters(); } }
 
         private string selectedMethod = AllMethods;
-        public string SelectedMethod { get => selectedMethod; set { if (SetProperty(ref selectedMethod, value)) Refresh(); } }
+        public string SelectedMethod { get => selectedMethod; set { if (SetProperty(ref selectedMethod, value)) ApplyFilters(); } }
 
         private string searchText = "";
-        public string SearchText { get => searchText; set { if (SetProperty(ref searchText, value)) Refresh(); } }
+        public string SearchText { get => searchText; set { if (SetProperty(ref searchText, value)) ApplyFilters(); } }
 
         // ================= 4 ô số =================
         private string ordersText = "0", ticketsText = "0", revenueText = "0 đ", cancelledText = "0", refundText = "";
@@ -190,8 +237,13 @@ namespace CinemaAPP.ViewModels
         public string DiffLabel { get => diffLabel; private set => SetProperty(ref diffLabel, value); }
         public string DiffKind { get => diffKind; private set => SetProperty(ref diffKind, value); }   // "", Even, Short, Over
 
-        public bool CanEditHandover => SelectedStaffRow != null && !SelectedStaffRow.IsHandedOver && SelectedDate.IsSingleDay;
-        public string HandoverDoneText => SelectedStaffRow?.Shift is { IsConfirmed: true } s
+        public bool CanEditHandover => !IsBusy && !IsLoading
+            && loadedRange != null && loadedRange == SelectedDate && loadedRange.IsSingleDay
+            && SelectedStaffRow is { IsHandedOver: false, ShiftDate: DateTime rowDate }
+            && rowDate == loadedRange.From.Date;
+        public string HandoverDoneText => IsLoading
+            ? "Đang tải dữ liệu đối soát của ngày đã chọn…"
+            : SelectedStaffRow?.Shift is { IsConfirmed: true } s
             ? $"Đã bàn giao lúc {s.ConfirmedAt:HH:mm} · xác nhận bởi {s.ConfirmedByName}"
             : SelectedStaffRow?.Shift is { IsReported: true } r
             ? $"Nhân viên đã nộp chốt ca lúc {r.ReportedAt:HH:mm}. Đếm lại két rồi bấm xác nhận."
@@ -212,7 +264,7 @@ namespace CinemaAPP.ViewModels
 
         public TransactionsViewModel()
         {
-            ReloadCommand = new RelayCommand(_ => Refresh());
+            ReloadCommand = new AsyncRelayCommand(_ => RefreshAsync());
             DateTime today = DateTime.Today;
             DateOptions = new List<DateRange>
             {
@@ -224,48 +276,77 @@ namespace CinemaAPP.ViewModels
 
             StaffOptions = new List<string> { AllStaff };
 
-
             AskCancelCommand = new RelayCommand(_ => IsConfirmingCancel = true,
-                _ => CanShowCancelBox && SelectedReason != null);
-            ConfirmCancelCommand = new RelayCommand(_ => CancelSelected(), _ => CanShowCancelBox && SelectedReason != null);
+                _ => !IsBusy && CanShowCancelBox && SelectedReason != null);
+            ConfirmCancelCommand = new AsyncRelayCommand(_ => CancelSelectedAsync(),
+                _ => !IsBusy && CanShowCancelBox && SelectedReason != null);
             BackCommand = new RelayCommand(_ => IsConfirmingCancel = false);
-            ConfirmHandoverCommand = new RelayCommand(_ => ConfirmHandover(), _ => CanEditHandover && Format.TryParseMoney(CountedCashText) != null);
+            ConfirmHandoverCommand = new AsyncRelayCommand(_ => ConfirmHandoverAsync(),
+                _ => !IsBusy && CanEditHandover && Format.TryParseMoney(CountedCashText) != null);
 
-            Refresh();
-            SelectedSale = Transactions.FirstOrDefault();
-            SelectedStaffRow = StaffRows.FirstOrDefault(r => !r.IsHandedOver) ?? StaffRows.FirstOrDefault();
+            _ = RefreshAsync(selectDefaultStaff: true);
         }
 
-        private void Refresh()
+        internal async Task RefreshAsync(bool selectDefaultStaff = false)
         {
-            int? keepSale = SelectedSale?.BookingID;
-            string? keepStaff = SelectedStaffRow?.Staff.Username;
+            long version = ++loadVersion;
+            DateRange range = SelectedDate;
+            loadedRange = null;
+            IsLoading = true;
 
-            // Đơn trong khoảng ngày + nhân viên đang lọc
             List<SaleRecord> stored;
             Dictionary<string, ShiftHandover> shiftMap = new(StringComparer.OrdinalIgnoreCase);
             try
             {
-                stored = bookingService.GetSales(SelectedDate.From, SelectedDate.To).Select(b => new SaleRecord(b)).ToList();
-                if (SelectedDate.IsSingleDay)
-                {
-                    foreach (var shift in shiftService.GetByDate(SelectedDate.From))
-                        shiftMap[shift.Username] = shift;
-                }
+                // Chạy song song 2 truy vấn độc lập: danh sách hóa đơn & trạng thái bàn giao ca
+                var salesTask = Task.Run(() => bookingService.GetSales(range.From, range.To)
+                    .Select(b => new SaleRecord(b)).ToList());
+                Task<List<ShiftHandover>> shiftsTask = range.IsSingleDay
+                    ? Task.Run(() => shiftService.GetByDate(range.From))
+                    : Task.FromResult(new List<ShiftHandover>());
+
+                await Task.WhenAll(salesTask, shiftsTask);
+                if (version != loadVersion) return;
+
+                stored = salesTask.Result;
+                foreach (var shift in shiftsTask.Result)
+                    shiftMap[shift.Username] = shift;
             }
             catch (Exception ex)
             {
+                if (version != loadVersion) return;
+                cachedSales = new List<SaleRecord>();
+                cachedShiftMap = new Dictionary<string, ShiftHandover>(StringComparer.OrdinalIgnoreCase);
+                loadedRange = null;
                 Transactions.Clear(); StaffRows.Clear(); SelectedSale = null; SelectedStaffRow = null; IsEmpty = true;
+                IsLoading = false;
                 IsMessageError = true; Message = "Không tải được giao dịch SQL Server: " + ex.Message;
                 return;
             }
+
+            cachedSales = stored;
+            cachedShiftMap = shiftMap;
+            loadedRange = range;
+            IsLoading = false;
+            ApplyFilters(selectDefaultStaff);
+        }
+
+        private void ApplyFilters(bool selectDefaultStaff = false)
+        {
+            if (loadedRange == null || loadedRange != SelectedDate) return;
+            DateRange activeRange = loadedRange;
+            int? keepSale = SelectedSale?.BookingID;
+            string? keepStaff = SelectedStaffRow?.Staff.Username;
+            List<SaleRecord> stored = cachedSales;
+            Dictionary<string, ShiftHandover> shiftMap = cachedShiftMap;
+
             var names = stored.Select(s => s.StaffName)
                 .Concat(shiftMap.Values.Select(s => s.FullName))
                 .Distinct().ToList();
             StaffOptions.Clear(); StaffOptions.Add(AllStaff); StaffOptions.AddRange(names);
             OnPropertyChanged(nameof(StaffOptions));
             var inRange = stored
-                .Where(s => s.CreatedAt >= SelectedDate.From && s.CreatedAt < SelectedDate.To)
+                .Where(s => s.CreatedAt >= activeRange.From && s.CreatedAt < activeRange.To)
                 .Where(s => SelectedStaffFilter == AllStaff || s.StaffName == SelectedStaffFilter)
                 .ToList();
 
@@ -311,7 +392,8 @@ namespace CinemaAPP.ViewModels
                     UnknownAmount = ok.Where(s => s.Method == null).Sum(s => s.Total),
                     CancelledCount = mine.Count(s => s.IsCancelled),
                     CancelledAmount = mine.Where(s => s.IsCancelled).Sum(s => s.Total),
-                    Shift = SelectedDate.IsSingleDay ? staffShift : null,
+                    Shift = loadedRange?.IsSingleDay == true ? staffShift : null,
+                    ShiftDate = loadedRange?.IsSingleDay == true ? loadedRange.From.Date : null,
                 });
             }
 
@@ -331,73 +413,105 @@ namespace CinemaAPP.ViewModels
             TransferPercent = Percent(transfer, all);
             CardPercent = Percent(card, all);
 
-            SelectedStaffRow = StaffRows.FirstOrDefault(r => r.Staff.Username == keepStaff) ?? StaffRows.FirstOrDefault();
+            SelectedStaffRow = selectDefaultStaff
+                ? StaffRows.FirstOrDefault(r => !r.IsHandedOver) ?? StaffRows.FirstOrDefault()
+                : StaffRows.FirstOrDefault(r => r.Staff.Username == keepStaff) ?? StaffRows.FirstOrDefault();
             OnPropertyChanged(nameof(CanEditHandover));
             OnPropertyChanged(nameof(HandoverDoneText));
             UpdateDiff();
         }
 
-        private void CancelSelected()
+        private async Task CancelSelectedAsync()
         {
-            if (!CanShowCancelBox || SelectedSale == null || SelectedReason == null) return;
+            if (IsBusy || !CanShowCancelBox || SelectedSale == null || SelectedReason == null) return;
             SaleRecord sale = SelectedSale;
             string reason = SelectedReason;
+            int actorId = AppSession.CurrentUser?.AccountID ?? 0;
+
+            IsBusy = true;
             try
             {
-                bookingService.CancelBooking(sale.BookingID, AppSession.CurrentUser?.AccountID ?? 0, reason);
+                await Task.Run(() => bookingService.CancelBooking(sale.BookingID, actorId, reason));
+                IsConfirmingCancel = false;
+                await RefreshAsync();
+                OnPropertyChanged(nameof(CanShowCancelBox));
+                IsMessageError = false;
+                string pointsRefund = sale.PointsUsed > 0 ? $", hoàn lại {Format.Number(sale.PointsUsed)} điểm đã dùng" : "";
+                Message = $"Đã hủy đơn {sale.Code}: {sale.TicketCount} ghế được mở bán lại, hoàn {sale.AmountText}{pointsRefund}.";
             }
             catch (Exception ex)
             {
                 IsMessageError = true; Message = "Chưa hủy đơn: " + ex.Message;
-                return;
             }
-            IsConfirmingCancel = false;
-
-            Refresh();
-            OnPropertyChanged(nameof(CanShowCancelBox));
-            IsMessageError = false;
-            string pointsRefund = sale.PointsUsed > 0 ? $", hoàn lại {Format.Number(sale.PointsUsed)} điểm đã dùng" : "";
-            Message = $"Đã hủy đơn {sale.Code}: {sale.TicketCount} ghế được mở bán lại, hoàn {sale.AmountText}{pointsRefund}.";
+            finally
+            {
+                IsBusy = false;
+            }
         }
 
-        private void ConfirmHandover()
+        private async Task ConfirmHandoverAsync()
         {
+            if (IsBusy) return;
             if (AppSession.CurrentUser is not { IsAdmin: true } admin)
             {
                 IsMessageError = true;
                 Message = "Chỉ Quản trị viên mới được xác nhận bàn giao ca.";
                 return;
             }
-            StaffSummary row = SelectedStaffRow!;
-            decimal counted = Format.TryParseMoney(CountedCashText)!.Value;
+            if (!CanEditHandover || loadedRange == null || SelectedStaffRow is not { ShiftDate: DateTime shiftDate } row
+                || shiftDate != loadedRange.From.Date)
+            {
+                IsMessageError = true;
+                Message = "Dữ liệu ngày đối soát chưa đồng bộ hoặc không hợp lệ để bàn giao. Hãy chờ tải xong rồi thử lại.";
+                return;
+            }
+            if (Format.TryParseMoney(CountedCashText) is not decimal counted)
+            {
+                IsMessageError = true;
+                Message = "Số tiền mặt đếm thực tế không hợp lệ (chỉ nhập số nguyên không âm).";
+                return;
+            }
+            string note = HandoverNote.Trim();
+
+            IsBusy = true;
             try
             {
-                shiftService.ConfirmHandover(SelectedDate.From, row.Staff.Username, admin.AccountID, counted, HandoverNote.Trim());
+                await Task.Run(() => shiftService.ConfirmHandover(shiftDate, row.Staff.Username, admin.AccountID, counted, note));
+                decimal diff = counted - row.Cash;
+                await RefreshAsync();
+                IsMessageError = diff != 0;
+                Message = diff == 0
+                    ? $"Đã bàn giao ca của {row.Name} ({shiftDate:dd/MM/yyyy}): tiền mặt khớp {Format.Money(counted)}."
+                    : $"Đã bàn giao ca của {row.Name} ({shiftDate:dd/MM/yyyy}), {(diff < 0 ? "thiếu" : "thừa")} {Format.Money(Math.Abs(diff))} so với hệ thống.";
             }
             catch (Exception ex)
             {
                 IsMessageError = true;
                 Message = "Chưa xác nhận bàn giao: " + ex.Message;
-                return;
             }
-
-            decimal diff = counted - row.Cash;
-            Refresh();
-            IsMessageError = diff != 0;
-            Message = diff == 0
-                ? $"Đã bàn giao ca của {row.Name}: tiền mặt khớp {Format.Money(counted)}."
-                : $"Đã bàn giao ca của {row.Name}, {(diff < 0 ? "thiếu" : "thừa")} {Format.Money(Math.Abs(diff))} so với hệ thống.";
+            finally
+            {
+                IsBusy = false;
+            }
         }
 
         // Chênh lệch = tiền đếm thực tế − tiền mặt theo hệ thống
         private void UpdateDiff()
         {
             decimal? counted = Format.TryParseMoney(CountedCashText);
-            if (SelectedStaffRow == null || counted == null)
+            if (SelectedStaffRow == null)
             {
                 DiffKind = "";
                 DiffLabel = "Chênh lệch";
                 DiffText = "—";
+                return;
+            }
+            if (counted == null)
+            {
+                bool invalid = !string.IsNullOrWhiteSpace(CountedCashText);
+                DiffKind = invalid ? "Short" : "";
+                DiffLabel = invalid ? "Số tiền không hợp lệ" : "Chênh lệch";
+                DiffText = invalid ? "Nhập số ≥ 0" : "—";
                 return;
             }
             decimal diff = counted.Value - SelectedStaffRow.Cash;

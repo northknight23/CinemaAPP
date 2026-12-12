@@ -5,11 +5,39 @@ namespace CinemaAPP.ViewModels
     // Một phim và các suất của nó trong ngày (một nhóm ở cột bên trái).
     public class MovieShowtimes : ObservableObject
     {
-        public string Title { get; init; } = "";
-        public string AgeRating { get; init; } = "";    // P, K, T13, T16, T18
-        public string Genre { get; init; } = "";
-        public int DurationMin { get; init; }
-        public string? PosterPath { get; init; }        // cột MOVIE.PosterPath, chưa có thì để khung trống
+        public int MovieID { get; init; }
+
+        private string title = "";
+        public string Title { get => title; set => SetProperty(ref title, value); }
+
+        private string ageRating = "";    // P, K, T13, T16, T18
+        public string AgeRating { get => ageRating; set => SetProperty(ref ageRating, value); }
+
+        private string genre = "";
+        public string Genre
+        {
+            get => genre;
+            set
+            {
+                if (SetProperty(ref genre, value))
+                    OnPropertyChanged(nameof(InfoLine));
+            }
+        }
+
+        private int durationMin;
+        public int DurationMin
+        {
+            get => durationMin;
+            set
+            {
+                if (SetProperty(ref durationMin, value))
+                    OnPropertyChanged(nameof(InfoLine));
+            }
+        }
+
+        private string? posterPath;        // cột MOVIE.PosterPath, chưa có thì để khung trống
+        public string? PosterPath { get => posterPath; set => SetProperty(ref posterPath, value); }
+
         public List<ShowtimeOption> Showtimes { get; } = new List<ShowtimeOption>();
 
         public string InfoLine => $"{Genre} · {DurationMin} phút";
@@ -28,6 +56,7 @@ namespace CinemaAPP.ViewModels
                 {
                     movie = new MovieShowtimes
                     {
+                        MovieID = s.MovieID,
                         Title = s.Title,
                         DurationMin = s.DurationMin,
                         AgeRating = s.AgeRating,

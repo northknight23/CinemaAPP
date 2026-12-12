@@ -7,36 +7,36 @@ using CinemaAPP.ViewModels;
 
 namespace CinemaAPP.Views
 {
-    public partial class SeatMapDemoView : UserControl
+    public partial class SeatMapView : UserControl
     {
-        public SeatMapDemoView()
+        public SeatMapView()
         {
             InitializeComponent();
 
             // ViewModel kiểm tra đơn xong thì nhờ View mở hộp thoại in
             DataContextChanged += (_, e) =>
             {
-                if (e.OldValue is SeatMapDemoViewModel oldVm)
+                if (e.OldValue is SeatMapViewModel oldVm)
                     oldVm.PrintRequested -= OnPrintRequested;
-                if (e.NewValue is SeatMapDemoViewModel newVm)
+                if (e.NewValue is SeatMapViewModel newVm)
                     newVm.PrintRequested += OnPrintRequested;
             };
 
-            if (DataContext is SeatMapDemoViewModel initialVm)
+            if (DataContext is SeatMapViewModel initialVm)
                 initialVm.PrintRequested += OnPrintRequested;
 
-            Loaded += (_, _) => (DataContext as SeatMapDemoViewModel)?.Activate();
-            Unloaded += (_, _) => (DataContext as SeatMapDemoViewModel)?.Deactivate();
+            Loaded += (_, _) => (DataContext as SeatMapViewModel)?.Activate();
+            Unloaded += (_, _) => (DataContext as SeatMapViewModel)?.Deactivate();
         }
 
         private void OnPrintRequested(object? sender, PrintableTicket ticket)
         {
-            if (sender is SeatMapDemoViewModel vm)
+            if (sender is SeatMapViewModel vm)
                 PrintTicket(vm, ticket);
         }
 
         // Chỉ lo phần giao diện in: hộp thoại máy in, khổ giấy, dựng trang
-        private void PrintTicket(SeatMapDemoViewModel vm, PrintableTicket ticket)
+        private void PrintTicket(SeatMapViewModel vm, PrintableTicket ticket)
         {
             try
             {

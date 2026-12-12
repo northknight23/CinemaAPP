@@ -288,7 +288,7 @@
                                     <TextBlock Text="{Binding OnSaleSub}" Foreground="{DynamicResource InfoBrush}"/>
                                 </Border>
                             </WrapPanel>
-                            <TextBlock Text="Suất hôm nay, mai, kia được bán tại quầy" Style="{StaticResource KpiSub}"/>
+                            <TextBlock Text="Suất trong ngày hôm nay đang bán tại quầy" Style="{StaticResource KpiSub}"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -606,6 +606,10 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <TextBlock Text="Đang tải lịch phòng…" Style="{StaticResource Muted}" Margin="0,4,0,0"
+                                               Visibility="{Binding IsRoomSlotsLoading, Converter={StaticResource BoolToVis}}"/>
+                                    <TextBlock Text="Không tải được lịch phòng cho ngày này." FontSize="12" Foreground="{DynamicResource ErrorBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               Visibility="{Binding IsRoomSlotsLoadFailed, Converter={StaticResource BoolToVis}}"/>
                                     <TextBlock Text="Phòng còn trống cả ngày." Style="{StaticResource Muted}" Margin="0,4,0,0"
                                                Visibility="{Binding HasNoRoomSlots, Converter={StaticResource BoolToVis}}"/>
                                 </Grid>
