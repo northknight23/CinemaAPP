@@ -180,15 +180,16 @@ namespace CinemaAPP.Services
             cmd.Parameters.Add("@FullName", SqlDbType.NVarChar, 100).Value = fullName;
             cmd.Parameters.Add("@Phone", SqlDbType.NVarChar, 15).Value = phone;
             cmd.Parameters.Add("@CustomerID", SqlDbType.Int).Value = customerId;
-
+            int rows;
             try
             {
-                cmd.ExecuteNonQuery();
+                rows = cmd.ExecuteNonQuery();
             }
             catch (SqlException ex) when (ex.Number == UniqueViolation || ex.Number == UniqueIndexViolation)
             {
                 throw new InvalidOperationException("Số điện thoại này đã thuộc về khách khác.");
             }
+            if (rows == 0) throw new InvalidOperationException("Khách này không còn trong hệ thống (có thể đã bị xóa ở máy khác). Bấm Tải lại.");
         }
 
         // Xóa khách. Đã có đơn → SQL chặn bằng khóa ngoại (lỗi 547).
@@ -197,15 +198,17 @@ namespace CinemaAPP.Services
             using SqlConnection conn = Db.Open();
             using var cmd = new SqlCommand("DELETE FROM CUSTOMER WHERE CustomerID = @CustomerID", conn);
             cmd.Parameters.Add("@CustomerID", SqlDbType.Int).Value = customerId;
+            int rows;
             try
             {
-                cmd.ExecuteNonQuery();
+                rows = cmd.ExecuteNonQuery();
             }
             catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
             {
                 throw new InvalidOperationException(
                     "Không thể xóa: khách đã có đơn mua vé (ràng buộc khóa ngoại).");
             }
+            if (rows == 0) throw new InvalidOperationException("Khách này không còn trong hệ thống (có thể đã bị xóa ở máy khác). Bấm Tải lại.");
         }
     }
 }
