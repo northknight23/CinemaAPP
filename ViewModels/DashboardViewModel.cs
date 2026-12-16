@@ -263,9 +263,11 @@ namespace CinemaAPP.ViewModels
             TicketsTodayText = Format.Number(today.Tickets);
             OccupancyTodayText = Math.Round(today.Occupancy) + "%";
             bool hasOrderToday = today.Tickets > 0;
-        
-            RevenueDelta = hasOrderToday ? DeltaInfo.Percent(today.Revenue, yesterday.Revenue, " so với hôm qua") : null;
-            TicketsDelta = hasOrderToday ? DeltaInfo.Percent(today.Tickets, yesterday.Tickets, "") : null;
+
+            // So với hôm qua TÍNH ĐẾN CÙNG GIỜ (ySame), không so với cả ngày hôm qua:
+            // nếu không, buổi sáng hôm nay mới bán được một phần nên luôn hiện "giảm" mạnh.
+            RevenueDelta = hasOrderToday ? DeltaInfo.Percent(today.Revenue, ySame.Revenue, " so với cùng giờ hôm qua") : null;
+            TicketsDelta = hasOrderToday ? DeltaInfo.Percent(today.Tickets, ySame.Tickets, "") : null;
             OccupancyDelta = hasOrderToday && yesterday.Seats > 0 ? DeltaInfo.Points(today.Occupancy, yesterday.Occupancy) : null;
             // Biểu đồ nhỏ ở 3 thẻ luôn là 7 ngày gần nhất (không theo khoảng 7/14 ngày của biểu đồ lớn)
             var week = current.TakeLast(7).ToList();
