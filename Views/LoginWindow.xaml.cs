@@ -6,24 +6,18 @@ namespace CinemaAPP.Views
 {
     public partial class LoginWindow : Window
     {
-        private readonly LoginViewModel vm = new LoginViewModel();
+        private readonly LoginViewModel vm = App.CreateLoginViewModel();
 
         public LoginWindow()
         {
             InitializeComponent();
             DataContext = vm;
 
-            // ViewModel "nhờ" View làm những việc đụng tới control
+            // ViewModel "nhờ" View làm những việc đụng tới control.
+            // Mở màn chính / thoát app do ViewModel gọi IWindowService, View không tự điều hướng.
             vm.PasswordCleared += (s, e) => { pwdBox.Clear(); pwdBox.Focus(); };
             vm.FormCleared += (s, e) => { pwdBox.Clear(); txtUser.Focus(); };
-            vm.LoginSucceeded += (s, e) =>
-            {
-                var main = new MainWindow();
-                Application.Current.MainWindow = main;
-                main.Show();
-                Close();
-            };
-            vm.ExitRequested += (s, e) => Application.Current.Shutdown();
+            Closed += (s, e) => vm.StopClock();   // bấm X: dừng đồng hồ, không để timer chạy ngầm
 
             // Mở lên: đã nhớ tên thì con trỏ ở ô mật khẩu, chưa thì ở ô tên
             Loaded += (s, e) =>

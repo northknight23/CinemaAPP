@@ -1,18 +1,20 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using CinemaAPP.ViewModels;
+using CinemaAPP.Helpers;
+
 namespace CinemaAPP.Views
 {
-    // Màn Tổng quan (Quản trị). Logic nằm ở DashboardViewModel (gán DataContext trong XAML).
+    // Màn Tổng quan (Quản trị). Logic nằm ở DashboardViewModel, do App tạo và gắn qua DataTemplate.
     public partial class DashboardView : UserControl
     {
         public DashboardView()
         {
             InitializeComponent();
-            // Chỉ tự tải lại khi màn đang hiện; chuyển sang màn khác thì dừng
-            Loaded += (s, e) => (DataContext as DashboardViewModel)?.StartAutoRefresh();
-            Unloaded += (s, e) => (DataContext as DashboardViewModel)?.StopAutoRefresh();
+            // Giống màn Phòng / Bán vé: màn hiện thì Activate (bật tự tải lại), ẩn thì Deactivate.
+            // MainViewModel cũng gọi Deactivate khi chuyển màn, đăng xuất, đóng cửa sổ.
+            Loaded += (_, _) => (DataContext as IActivatable)?.Activate();
+            Unloaded += (_, _) => (DataContext as IActivatable)?.Deactivate();
         }
 
         // Bấm chuột trái vào nút "7 ngày qua" / "⋮" thì mở menu xổ xuống ngay dưới nút.

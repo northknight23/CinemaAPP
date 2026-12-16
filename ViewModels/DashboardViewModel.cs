@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
-using System.Windows.Threading;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
 using CinemaAPP.Services;
@@ -10,7 +8,7 @@ namespace CinemaAPP.ViewModels
 {
     // Màn Tổng quan của Quản trị viên (thiết kế Figma "Dashboard · Light").
     // Số liệu thật từ CSDL: đơn BOOKING/TICKET và suất chiếu SHOWTIME.
-    public class DashboardViewModel : ObservableObject
+    public class DashboardViewModel : ObservableObject, IActivatable
     {
         public const double PlotHeight = 230;     // chiều cao vùng vẽ biểu đồ tuần (pixel)
         private const int RecentRows = 5;         // số dòng ở bảng "Lịch sử giao dịch gần đây"
@@ -19,25 +17,27 @@ namespace CinemaAPP.ViewModels
         private static readonly string[] DayLong =
             { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 
-        private readonly ShowtimeService showtimes = new ShowtimeService();
-        private readonly BookingService booking = new BookingService();
-        private readonly RevenueService revenue = new RevenueService();   // tiền + vé: dùng chung với màn Thống kê doanh thu
-        private readonly DispatcherTimer autoRefresh = new() { Interval = TimeSpan.FromMinutes(2) };
+        // Service nhận từ App.xaml.cs (không tự new) để thay được bằng bản giả khi kiểm thử
+        private readonly ShowtimeService showtimes;
+        private readonly BookingService booking;
+        private readonly IRevenueService revenue;   // tiền + vé: dùng chung với màn Thống kê doanh thu
+        private readonly ISessionService session;
+        private readonly IAppTimer autoRefresh;   // tự tải lại mỗi 2 phút khi màn đang mở (Activate/Deactivate)
         private bool isBusy;
         public bool IsBusy
         {
             get => isBusy;
             private set
             {
-                isBusy = value;
-                CommandManager.InvalidateRequerySuggested();
+                if (SetProperty(ref isBusy, value))
+                    CommandManager.InvalidateRequerySuggested();
             }
         }
         private List<ActivityItem> allActivities = new();
         private List<RecentSale> recentAll = new();
 
         // ================= Lời chào & khoảng thời gian =================
-        public string Greeting => "Xin chào, " + (AppSession.CurrentUser?.FullName ?? "Quản trị viên");
+        public string Greeting => "Xin chào, " + (session.CurrentUser?.FullName ?? "Quản trị viên");
 
         private int rangeDays = 7;
         public int RangeDays
@@ -89,8 +89,8 @@ namespace CinemaAPP.ViewModels
         public string[] AxisLabels { get => axisLabels; private set => SetProperty(ref axisLabels, value); }
 
         // Đường trung bình (nét đứt): khoảng cách từ mép trên vùng vẽ
-        private Thickness averageMargin = new Thickness(0, PlotHeight, 0, 0);
-        public Thickness AverageMargin { get => averageMargin; private set => SetProperty(ref averageMargin, value); }
+        private double averageTop = PlotHeight;
+        public double AverageTop { get => averageTop; private set => SetProperty(ref averageTop, value); }
 
         // Đường "TB 3 ngày": chiều cao (pixel) từ đáy vùng vẽ của từng ngày
         private double[] trendHeights = Array.Empty<double>();
@@ -169,8 +169,15 @@ namespace CinemaAPP.ViewModels
         public ICommand SetRangeCommand { get; }
         public ICommand SortCommand { get; }
 
-        public DashboardViewModel()
+        public DashboardViewModel(IRevenueService revenue, ShowtimeService showtimes, BookingService booking,
+                                  ISessionService session, ITimerFactory timerFactory)
         {
+            this.revenue = revenue ?? throw new ArgumentNullException(nameof(revenue));
+            this.showtimes = showtimes ?? throw new ArgumentNullException(nameof(showtimes));
+            this.booking = booking ?? throw new ArgumentNullException(nameof(booking));
+            this.session = session ?? throw new ArgumentNullException(nameof(session));
+            if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
+            autoRefresh = timerFactory.Create(TimeSpan.FromMinutes(2));
             ReloadCommand = new RelayCommand(async _ => await LoadAsync(), _=> !IsBusy);
             SetRangeCommand = new RelayCommand(async p =>
             {
@@ -190,8 +197,9 @@ namespace CinemaAPP.ViewModels
             autoRefresh.Tick += async (s, e) => await LoadAsync(quiet: true);
             _ = LoadAsync();
         }
-        public void StartAutoRefresh() => autoRefresh.Start();
-        public void StopAutoRefresh() => autoRefresh.Stop();
+        // Màn đang hiện thì tự tải lại; rời màn, đăng xuất hoặc đóng cửa sổ thì dừng
+        public void Activate() => autoRefresh.Start();
+        public void Deactivate() => autoRefresh.Stop();
         // ================= Tải dữ liệu =================
         // quiet = true: tải lại ngầm theo hẹn giờ (không làm mờ màn, lỗi thì giữ số liệu đang hiện)
         private async Task LoadAsync(bool quiet = false)
@@ -217,7 +225,7 @@ namespace CinemaAPP.ViewModels
 
                 // Cả 4 đã xong nên đọc .Result không phải chờ, không chặn luồng giao diện
                 var stats = BuildDailyStats(from, to, dailyTask.Result, showsTask.Result);
-                Fill(stats, days, salesTask.Result.Select(b => new SaleRecord(b)).ToList(), ySameTask.Result);
+                Fill(stats, days, salesTask.Result.Select(b => new SaleRecord(b)).ToList(), ySameTask.Result, animate: !quiet);
                 Message = "";             // tải được → tắt thông báo lỗi cũ (nếu có)
             }
 
@@ -226,8 +234,11 @@ namespace CinemaAPP.ViewModels
                 if (!quiet) Clear();      // tải ngầm lỗi: giữ nguyên số đang hiện, chỉ báo lỗi
                 Message = "Không kết nối được cơ sở dữ liệu. Đang thử lại mỗi 2 phút, hoặc bấm Tải lại (nút ⋮ ở góc trên).";
             }
-            IsLoading = false;
-            IsBusy = false;
+            finally
+            {
+                IsLoading = false;
+                IsBusy = false;
+            }
         }
         // Gộp số liệu theo ngày từ dữ liệu có sẵn:
         //   - doanh thu, số vé bán: đơn đã thanh toán (RevenueService.GetByTime), theo NGÀY LẬP ĐƠN
@@ -251,7 +262,8 @@ namespace CinemaAPP.ViewModels
             }
             return list;
         }
-        private void Fill(List<DailyStat> stats, int days, List<SaleRecord> sales, RevenueSummary ySame)
+        // animate = false khi tải ngầm theo hẹn giờ: vẽ lại cột nhưng không cho mọc lên lại (đỡ rối mắt)
+        private void Fill(List<DailyStat> stats, int days, List<SaleRecord> sales, RevenueSummary ySame, bool animate)
         {
             var current = stats.Skip(days).ToList();      // RangeDays ngày gần nhất, ngày cuối = hôm nay
             var previous = stats.Take(days).ToList();     // cùng số ngày ngay trước đó
@@ -263,9 +275,11 @@ namespace CinemaAPP.ViewModels
             TicketsTodayText = Format.Number(today.Tickets);
             OccupancyTodayText = Math.Round(today.Occupancy) + "%";
             bool hasOrderToday = today.Tickets > 0;
-        
-            RevenueDelta = hasOrderToday ? DeltaInfo.Percent(today.Revenue, yesterday.Revenue, " so với hôm qua") : null;
-            TicketsDelta = hasOrderToday ? DeltaInfo.Percent(today.Tickets, yesterday.Tickets, "") : null;
+
+            // So với hôm qua TÍNH ĐẾN CÙNG GIỜ (ySame), không so với cả ngày hôm qua:
+            // nếu không, buổi sáng hôm nay mới bán được một phần nên luôn hiện "giảm" mạnh.
+            RevenueDelta = hasOrderToday ? DeltaInfo.Percent(today.Revenue, ySame.Revenue, " so với cùng giờ hôm qua") : null;
+            TicketsDelta = hasOrderToday ? DeltaInfo.Percent(today.Tickets, ySame.Tickets, "") : null;
             OccupancyDelta = hasOrderToday && yesterday.Seats > 0 ? DeltaInfo.Points(today.Occupancy, yesterday.Occupancy) : null;
             // Biểu đồ nhỏ ở 3 thẻ luôn là 7 ngày gần nhất (không theo khoảng 7/14 ngày của biểu đồ lớn)
             var week = current.TakeLast(7).ToList();
@@ -280,7 +294,7 @@ namespace CinemaAPP.ViewModels
             canCompare = prevShowDays >= curShowDays;
             OnPropertyChanged(nameof(CompareText));
             TotalDelta = canCompare ? DeltaInfo.Percent(total, previous.Sum(d => d.SoldSeats), "") : null;
-            FillChart(current, previous);
+            FillChart(current, previous, animate);
 
             // ---- Hoạt động & bảng giao dịch ----
             allActivities = BuildActivities(sales);
@@ -289,7 +303,7 @@ namespace CinemaAPP.ViewModels
             RefreshRecent();
         }
 
-        private void FillChart(List<DailyStat> current, List<DailyStat> previous)
+        private void FillChart(List<DailyStat> current, List<DailyStat> previous, bool animate)
         {
             double max = Math.Max(current.Max(d => d.SoldSeats), previous.Max(d => d.SoldSeats));
             // Chừa ~15% phía trên để nhãn "Hôm nay: N" không bị cắt khi cột hôm nay cao nhất
@@ -327,6 +341,7 @@ namespace CinemaAPP.ViewModels
                 bool isToday = i == current.Count - 1;
                 ChartDays.Add(new ChartDay
                 {
+                    Animate = animate,
                     Label = current.Count <= 7 ? $"{DayShort[(int)d.Day.DayOfWeek]} {d.Day:dd'/'MM}" : d.Day.ToString("dd'/'MM"),
                     CurrentHeight = Height(d.SoldSeats),
                     PreviousHeight = Height(p.SoldSeats),
@@ -338,27 +353,25 @@ namespace CinemaAPP.ViewModels
                     TipTickets = $"{Format.Number(d.SoldSeats)} vé",
                     TipPrevious = $"Cùng kỳ trước ({p.Day:dd'/'MM}): {Format.Number(p.SoldSeats)} vé",
                     TipOccupancy = $"Lấp đầy: {Format.Number((int)Math.Round(occupancy[i]))}%",
-                    PointMargin = PointAt(heights[i] - 6, offsets[i]),
+                    PointX = offsets[i],
+                    PointY = -(heights[i] - 6),   // điểm 12×12: tâm nằm đúng độ cao của đường
                     HasPrevOccupancy = p.Seats > 0,
                     TipPrevDate = $"{DayLong[(int)p.Day.DayOfWeek]},{p.Day:dd'/'MM'/'yyyy}",
                     TipPrevTickets =$"{Format.Number(p.SoldSeats)} vé",
                     TipPrevOccupancy = $"Lấp đầy: {Format.Number((int)Math.Round(prevOccupancy[i]))}%",
-                    PrevPointMargin = PointAt(double.IsNaN(prevHeights[i]) ? 0 : prevHeights[i] - 6, prevOffset),
+                    PrevPointX = prevOffset,
+                    PrevPointY = double.IsNaN(prevHeights[i]) ? 0 : -(prevHeights[i] - 6),
                 });
             }
 
             double average = current.Average(d => d.SoldSeats);
-            AverageMargin = new Thickness(0, PlotHeight - average / axisMax * PlotHeight, 0, 0);
+            AverageTop = PlotHeight - average / axisMax * PlotHeight;
             TrendOffsets = offsets;
             TrendHeights = heights;
             PrevTrendOffsets = previous.Select(_ => prevOffset).ToArray();
             PrevTrendHeights = prevHeights;
             ShowPrevTrend = showPrev;
         }
-        // Điểm 12x12 đang căn giữa ô: muốn dịch ngang `offset` px thì chêm margin một bên = 2 × offset
-        private static Thickness PointAt(double bottom, double offset) =>
-            new Thickness(Math.Max(0, 2 * offset), 0, Math.Max(0, -2 * offset), bottom);
-
         // Bước chia trục đẹp: 1, 2, 2.5, 3, 4, 5 × 10^k (tối thiểu 25 vé / vạch)
         private static double NiceStep(double raw)
         {
@@ -507,6 +520,7 @@ namespace CinemaAPP.ViewModels
         public bool HasPrevious { get; init; }   // kỳ trước có vé → mới vẽ cột kỳ trước
         public double BarWidth { get; init; }
         public bool IsToday { get; init; }
+        public bool Animate { get; init; }      // true → cột mọc lên từ đáy (AnimGrowBar); tải ngầm thì false
         public string ChipText { get; init; } = "";
         public string TipDate { get; init; } = "";
         public string TipTickets { get; init; } = "";   // vé của các suất chiếu trong ngày (gồm cả vé bán trước)
@@ -515,15 +529,17 @@ namespace CinemaAPP.ViewModels
         public string TipPrevious { get; init; } = "";
         public string TipOccupancy { get; init; } = "";
 
-        // Điểm "TB 3 ngày" của ngày này (phần tử riêng để rê chuột hiện chú thích)
-        public Thickness PointMargin { get; init; }
-      
+        // Điểm "TB 3 ngày" của ngày này (phần tử riêng để rê chuột hiện chú thích).
+        // Độ dịch (pixel) so với vị trí giữa ô, sát đáy: X dương = sang phải, Y âm = lên trên.
+        // ViewModel chỉ đưa số; View dịch điểm bằng TranslateTransform (không dùng Thickness của WPF).
+        public double PointX { get; init; }
+        public double PointY { get; init; }
 
         // Điểm "Lấp đầy kỳ trước": nằm đúng tâm cột kỳ trước
         public bool HasPrevOccupancy { get; init; }   // kỳ trước ngày này có suất chiếu → mới hiện điểm
         public string TipPrevOccupancy { get; init; } = "";
-        public Thickness PrevPointMargin { get; init; }
-       
+        public double PrevPointX { get; init; }
+        public double PrevPointY { get; init; }
     }
 
     // Một dòng ở cột "Giao dịch mới nhất". Kind: sale | member | cancel (View chọn icon theo Kind).

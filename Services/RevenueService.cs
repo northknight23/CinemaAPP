@@ -8,7 +8,7 @@ namespace CinemaAPP.Services
     // Mọi hàm nhận khoảng thời gian [from, to): gồm from, KHÔNG gồm to.
     // Ví dụ hôm nay: from = 11/11 00:00, to = 12/11 00:00.
     // Chỉ đơn BookingStatus = 'Paid' được tính vào doanh thu.
-    public class RevenueService
+    public class RevenueService : IRevenueService
     {
         public RevenueSummary GetSummary(DateTime from, DateTime to)
         {

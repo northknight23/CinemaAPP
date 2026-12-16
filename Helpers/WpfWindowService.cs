@@ -21,5 +21,23 @@ namespace CinemaAPP.Helpers
                 }
             }
         }
+
+        public void OpenMainWindow()
+        {
+            var main = new MainWindow();
+            Application.Current.MainWindow = main;
+            main.Show();
+
+            foreach (Window w in Application.Current.Windows)
+            {
+                if (w is LoginWindow)
+                {
+                    w.Close();
+                    break;
+                }
+            }
+        }
+
+        public void ExitApp() => Application.Current.Shutdown();
     }
 }

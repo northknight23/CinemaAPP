@@ -21,10 +21,11 @@ namespace CinemaAPP.ViewModels
         private const string DbError = "Không kết nối được cơ sở dữ liệu. Kiểm tra SQL Server rồi bấm Tải lại.";
         private const int SalesCount = 4;
 
-        private readonly AccountService service = new AccountService();
+        private readonly IAccountService service;   // nhận từ App.xaml.cs, không tự new
+        private readonly ISessionService session;
         private List<Account> all = new List<Account>();
         private bool keepForm;          // đang lọc lại danh sách → đừng mở lại hồ sơ
-        private int salesFor;           // tài khoản đang tải "Bán gần đây" (bỏ kết quả cũ nếu đã đổi)
+        private int salesVersion;       // lần tải "Bán gần đây" mới nhất (bỏ kết quả của lần tải cũ)
 
         public ObservableCollection<Account> Accounts { get; } = new ObservableCollection<Account>();
         public ObservableCollection<AccountSale> RecentSales { get; } = new ObservableCollection<AccountSale>();
@@ -63,6 +64,20 @@ namespace CinemaAPP.ViewModels
         {
             get => isLoading;
             private set { if (SetProperty(ref isLoading, value)) OnPropertyChanged(nameof(IsEmpty)); }
+        }
+        // Đang Lưu / Xóa / Khóa / Tải lại → chặn bấm lặp
+        private bool isBusy;
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set
+            {
+                if (SetProperty(ref isBusy, value))
+                {
+                    OnPropertyChanged(nameof(SaveText));
+                    CommandManager.InvalidateRequerySuggested();
+                }
+            }
         }
         public bool IsEmpty => !IsLoading && Accounts.Count == 0;
 
@@ -107,7 +122,7 @@ namespace CinemaAPP.ViewModels
         private Account? current;
         public Account? Current { get => current; private set => SetProperty(ref current, value); }
 
-        public bool IsSelf => current != null && current.AccountID == AppSession.CurrentUser?.AccountID;
+        public bool IsSelf => current != null && current.AccountID == session.CurrentUser?.AccountID;
         public string ProfileSubText => current == null ? "" : current.AtUsername + (IsSelf ? " · đang đăng nhập" : "");
         public bool IsStaffProfile => current != null && !current.IsAdmin;
         public bool IsAdminProfile => current != null && current.IsAdmin;
@@ -129,7 +144,7 @@ namespace CinemaAPP.ViewModels
         public string FormSubtitle => IsCreating
             ? "Tạo tài khoản đăng nhập cho nhân viên mới."
             : (current?.AtUsername ?? "") + " · thay đổi có hiệu lực từ lần đăng nhập sau.";
-        public string SaveText => IsCreating ? "Tạo tài khoản" : "Lưu thay đổi";
+        public string SaveText => isBusy ? "Đang lưu..." : IsCreating ? "Tạo tài khoản" : "Lưu thay đổi";
         public string PasswordTitle => IsCreating ? "Mật khẩu đăng nhập" : "Đặt mật khẩu mới (bỏ trống nếu không đổi)";
 
         private string formUsername = "";
@@ -268,44 +283,53 @@ namespace CinemaAPP.ViewModels
         // Nhờ View xóa 2 ô PasswordBox (ViewModel không đụng control)
         public event EventHandler? PasswordsCleared;
 
-        public AccountManagementViewModel()
+        public AccountManagementViewModel(IAccountService service, ISessionService session)
         {
+            this.service = service ?? throw new ArgumentNullException(nameof(service));
+            this.session = session ?? throw new ArgumentNullException(nameof(session));
            
             NewCommand = new RelayCommand(_ => StartNew());
             EditCommand = new RelayCommand(_ => StartEdit(resetPassword: false), _ => current != null);
             ResetPasswordCommand = new RelayCommand(_ => StartEdit(resetPassword: true), _ => current != null);
-            SaveCommand = new RelayCommand(_ => Save());
+            SaveCommand = new RelayCommand(async _ => await SaveAsync(), _ => !IsBusy);
             CancelFormCommand = new RelayCommand(_ => CancelForm());
             ClosePanelCommand = new RelayCommand(_ => ClosePanel());
             DeleteCommand = new RelayCommand(_ => AskDelete(), _ => !IsDeleteLocked);
-            ConfirmDeleteCommand = new RelayCommand(_ => ConfirmDelete());
+            ConfirmDeleteCommand = new RelayCommand(async _ => await ConfirmDeleteAsync(), _ => !IsBusy);
             CancelDeleteCommand = new RelayCommand(_ => IsConfirmingDelete = false);
-            ReloadCommand = new RelayCommand(async _ => await LoadAsync(current?.AccountID));
-            ToggleActiveCommand = new RelayCommand(_ => AskToggleActive(), _ => CanToggleActive);
-            ConfirmLockCommand = new RelayCommand(async _ => await SetActiveAsync(false));
+            ReloadCommand = new RelayCommand(async _ => await ReloadAsync(), _ => !IsBusy);
+            ToggleActiveCommand = new RelayCommand(async _ => await AskToggleActiveAsync(), _ => CanToggleActive && !IsBusy);
+            ConfirmLockCommand = new RelayCommand(async _ => await SetActiveAsync(false), _ => !IsBusy);
             CancelLockCommand = new RelayCommand(_ => IsConfirmingLock = false);
-            _ = LoadAsync(null);
+            _ = ReloadAsync();
         }
 
         // ================= Tải dữ liệu =================
-        private async Task LoadAsync(int? showId)
+        // Trả về false nếu lỗi: giữ nguyên danh sách cũ (không xóa trắng) và báo đỏ.
+        private async Task<bool> LoadAsync(int? showId)
         {
             IsLoading = true;
-            (int ThisMonth, int LastMonth) month = (0, 0);
+            (int ThisMonth, int LastMonth) month;
             try
             {
-                var data = await Task.Run(() => (service.GetAll(), service.GetMonthOrders()));   // chạy nền
-                all = data.Item1;
-                month = data.Item2;
+                // 2 truy vấn độc lập → chạy song song
+                Task<List<Account>> accountsTask = Task.Run(() => service.GetAll());
+                Task<(int ThisMonth, int LastMonth)> monthTask = Task.Run(() => service.GetMonthOrders());
+                await Task.WhenAll(accountsTask, monthTask);
+                all = accountsTask.Result;
+                month = monthTask.Result;
             }
             catch (Exception)
             {
-                all = new List<Account>();
                 ShowError(DbError);
+                return false;
             }
-            IsLoading = false;
+            finally
+            {
+                IsLoading = false;
+            }
 
-            int? selfId = AppSession.CurrentUser?.AccountID;
+            int? selfId = session.CurrentUser?.AccountID;
             foreach (Account a in all) a.IsSelf = a.AccountID == selfId;
 
             MonthOrdersValue = Format.Number(month.ThisMonth);
@@ -323,6 +347,7 @@ namespace CinemaAPP.ViewModels
             if (toShow != null) ShowProfile(toShow, keepMessage: true);
             else if (showId != null) ClosePanel();
             ApplyFilter();
+            return true;
         }
 
         private void SetRoleFilter(string filter)
@@ -385,7 +410,9 @@ namespace CinemaAPP.ViewModels
 
         private async void LoadSales(Account a)
         {
-            salesFor = a.AccountID;
+            // Mỗi lần tải một số mới: A → B → A hay mở hồ sơ rồi bấm Tải lại
+            // thì kết quả của lần tải trước không được thêm vào nữa (tránh nhân đôi).
+            int version = ++salesVersion;
             RecentSales.Clear();
             if (a.IsAdmin || a.PaidOrders == 0) return;
 
@@ -398,7 +425,7 @@ namespace CinemaAPP.ViewModels
             {
                 return;   // phần phụ: lỗi thì để trống, không báo đỏ cả màn
             }
-            if (salesFor != a.AccountID) return;   // đã bấm sang tài khoản khác
+            if (salesVersion != version) return;   // đã có lần tải mới hơn
             foreach (AccountSale s in items) RecentSales.Add(s);
         }
 
@@ -467,8 +494,9 @@ namespace CinemaAPP.ViewModels
             CommandManager.InvalidateRequerySuggested();
         }
 
-        private async void Save()
+        private async Task SaveAsync()
         {
+            if (IsBusy) return;
             UsernameError = "";
             FullNameError = "";
             PasswordError = "";
@@ -501,6 +529,7 @@ namespace CinemaAPP.ViewModels
             if (HasUsernameError || HasFullNameError || HasPasswordError || HasConfirmError) return;
 
             // ---- Ghi CSDL ----
+            IsBusy = true;
             try
             {
                 int id;
@@ -516,31 +545,41 @@ namespace CinemaAPP.ViewModels
                 }
                 else
                 {
+                    // Chụp lại trước khi await: trong lúc chờ người dùng có thể bấm sang dòng khác
                     id = current!.AccountID;
+                    string username = current.Username;
                     bool self = IsSelf;
                     await Task.Run(() => service.Update(id, name, role, changePassword ? pw : null));
-                    done = $"Đã cập nhật @{current.Username}" + (changePassword ? " và đặt mật khẩu mới." : ".");
+                    done = $"Đã cập nhật @{username}" + (changePassword ? " và đặt mật khẩu mới." : ".");
 
                     // Sửa chính mình → cập nhật tên đang hiển thị trên app
-                    if (self && AppSession.CurrentUser != null) AppSession.CurrentUser.FullName = name;
+                    if (self && session.CurrentUser != null) session.CurrentUser.FullName = name;
                 }
-                await LoadAsync(id);
-                ShowSuccess(done);
+                if (await LoadAsync(id)) ShowSuccess(done);
+                else
+                {
+                    ClosePanel();
+                    ShowError(done + " Nhưng chưa tải lại được danh sách.");
+                }
             }
             catch (InvalidOperationException ex) { ShowError(ex.Message); }
             catch (Exception) { ShowError(DbError); }
+            finally { IsBusy = false; }
         }
         // ================ Khoa=================
         private async Task SetActiveAsync(bool active)
         {
+            if (IsBusy) return;
             Account? a = current;
             if (a == null || IsSelf) return;
             string at = a.AtUsername;
+            IsBusy = true;
             try
             {
                 await Task.Run(() => service.SetActive(a.AccountID, active));
-                await LoadAsync(a.AccountID);
-                ShowSuccess(active ? $"Đã mở khóa {at}." : $"Đã khóa {at}. Tài khoản này không đăng nhập được nữa.");
+                string done = active ? $"Đã mở khóa {at}." : $"Đã khóa {at}. Tài khoản này không đăng nhập được nữa.";
+                if (await LoadAsync(a.AccountID)) ShowSuccess(done);
+                else ShowError(done + " Nhưng chưa tải lại được danh sách.");
             }
             catch (InvalidOperationException ex)
             {
@@ -553,9 +592,10 @@ namespace CinemaAPP.ViewModels
             finally
             {
                 IsConfirmingLock = false;
+                IsBusy = false;
             }
         }
-        private async void AskToggleActive()
+        private async Task AskToggleActiveAsync()
         {
             if(!CanToggleActive) return;
             Message = "";
@@ -570,19 +610,36 @@ namespace CinemaAPP.ViewModels
             IsConfirmingDelete = true;
         }
 
-        private async void ConfirmDelete()
+        private async Task ConfirmDeleteAsync()
         {
+            if (IsBusy) return;
             Account? a = current;
             if (a == null || IsDeleteLocked) return;
+            IsBusy = true;
             try
             {
                 await Task.Run(() => service.Delete(a.AccountID));
                 ClosePanel();
-                await LoadAsync(null);
-                ShowSuccess($"Đã xóa tài khoản @{a.Username}.");
+                if (await LoadAsync(null)) ShowSuccess($"Đã xóa tài khoản @{a.Username}.");
+                else
+                {
+                    // Đã xóa trong CSDL nhưng chưa tải lại được: bỏ dòng đó khỏi danh sách đang hiện
+                    all.RemoveAll(x => x.AccountID == a.AccountID);
+                    ApplyFilter();
+                    ShowError($"Đã xóa tài khoản @{a.Username}. Hãy bấm Tải lại.");
+                }
             }
             catch (InvalidOperationException ex) { IsConfirmingDelete = false; ShowError(ex.Message); }
             catch (Exception) { IsConfirmingDelete = false; ShowError(DbError); }
+            finally { IsBusy = false; }
+        }
+
+        private async Task ReloadAsync()
+        {
+            if (IsBusy) return;
+            IsBusy = true;
+            try { await LoadAsync(current?.AccountID); }
+            finally { IsBusy = false; }
         }
 
         private void ShowError(string text) { IsMessageError = true; Message = text; }
