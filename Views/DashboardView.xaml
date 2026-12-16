@@ -31,7 +31,7 @@
             </StackPanel.Style>
 
             <!-- Báo lỗi kết nối CSDL -->
-            <Border Style="{StaticResource MgmtBanner}" Margin="0,0,0,16"
+            <Border Style="{StaticResource AnimBanner}" Margin="0,0,0,16"
                     Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
             </Border>
@@ -263,7 +263,8 @@
                                             
                                                         </Canvas>
                                                         <StackPanel Orientation="Horizontal">
-                                                            <Border Width="{Binding BarWidth}" Height="{Binding PreviousHeight}" Margin="4,0,0,0"
+                                                            <Border Style="{StaticResource AnimGrowBar}"
+                                                                Width="{Binding BarWidth}" Height="{Binding PreviousHeight}" Margin="4,0,0,0"
                                                                 Visibility="{Binding HasPrevious, Converter={StaticResource BoolToVis}}"
                                                                 VerticalAlignment="Bottom" CornerRadius="4,4,0,0"
                                                                 Background="{StaticResource TealSoftBrush}" ToolTipService.InitialShowDelay="0">
@@ -305,7 +306,7 @@
                                                                     </ToolTip>
                                                                 </Border.ToolTip>
                                                                 <Border.Style>
-                                                                    <Style TargetType="Border">
+                                                                    <Style TargetType="Border" BasedOn="{StaticResource AnimGrowBar}">
                                                                         <Setter Property="Background" Value="{StaticResource TealBrush}"/>
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding="{Binding IsToday}" Value="True">

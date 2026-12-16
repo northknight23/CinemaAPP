@@ -32,7 +32,7 @@
             </StackPanel.Style>
 
             <!-- Báo lỗi kết nối CSDL -->
-            <Border Style="{StaticResource MgmtBanner}" Margin="0,0,0,16"
+            <Border Style="{StaticResource AnimBanner}" Margin="0,0,0,16"
                     Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
             </Border>
