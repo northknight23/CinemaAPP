@@ -9,6 +9,9 @@ namespace CinemaAPP.Helpers
     {
         Account? CurrentUser { get; }
         bool IsAdmin { get; }
+
+
+        void SignIn(Account account);
         void Logout();
     }
 
@@ -16,6 +19,7 @@ namespace CinemaAPP.Helpers
     {
         public Account? CurrentUser => AppSession.CurrentUser;
         public bool IsAdmin => AppSession.IsAdmin;
+        public void SignIn(Account account) => AppSession.CurrentUser = account;
         public void Logout() => AppSession.Logout();
     }
 }

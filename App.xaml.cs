@@ -18,6 +18,12 @@ namespace CinemaAPP
         private static readonly IRoomService roomService = new RoomService(dataNotifier);
         private static readonly BookingService bookingService = new BookingService(dataNotifier);
 
+
+        public static LoginViewModel CreateLoginViewModel()
+        {
+            return new LoginViewModel(timerFactory, windowService, sessionService);
+        }
+
         public static MainViewModel CreateMainViewModel()
         {
             return new MainViewModel(
@@ -29,7 +35,9 @@ namespace CinemaAPP
 
         private static ObservableObject? CreatePageViewModel(string pageId, bool isAdmin) => pageId switch
         {
-            "Overview" => isAdmin ? new DashboardViewModel() : new StaffDashboardViewModel(),
+            "Overview" => isAdmin
+                ? new DashboardViewModel(timerFactory)
+                : new StaffDashboardViewModel(timerFactory),
             "Tickets" => new SeatMapDemoViewModel(bookingService, dataNotifier, timerFactory),
             "Transactions" => new TransactionsViewModel(),
             "MyShift" => new MyShiftViewModel(),

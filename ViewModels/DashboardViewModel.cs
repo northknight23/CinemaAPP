@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Threading;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
 using CinemaAPP.Services;
@@ -10,7 +9,7 @@ namespace CinemaAPP.ViewModels
 {
     // Màn Tổng quan của Quản trị viên (thiết kế Figma "Dashboard · Light").
     // Số liệu thật từ CSDL: đơn BOOKING/TICKET và suất chiếu SHOWTIME.
-    public class DashboardViewModel : ObservableObject
+    public class DashboardViewModel : ObservableObject, IActivatable
     {
         public const double PlotHeight = 230;     // chiều cao vùng vẽ biểu đồ tuần (pixel)
         private const int RecentRows = 5;         // số dòng ở bảng "Lịch sử giao dịch gần đây"
@@ -22,15 +21,15 @@ namespace CinemaAPP.ViewModels
         private readonly ShowtimeService showtimes = new ShowtimeService();
         private readonly BookingService booking = new BookingService();
         private readonly RevenueService revenue = new RevenueService();   // tiền + vé: dùng chung với màn Thống kê doanh thu
-        private readonly DispatcherTimer autoRefresh = new() { Interval = TimeSpan.FromMinutes(2) };
+        private readonly IAppTimer autoRefresh;   // tự tải lại mỗi 2 phút khi màn đang mở (Activate/Deactivate)
         private bool isBusy;
         public bool IsBusy
         {
             get => isBusy;
             private set
             {
-                isBusy = value;
-                CommandManager.InvalidateRequerySuggested();
+                if (SetProperty(ref isBusy, value))
+                    CommandManager.InvalidateRequerySuggested();
             }
         }
         private List<ActivityItem> allActivities = new();
@@ -169,8 +168,10 @@ namespace CinemaAPP.ViewModels
         public ICommand SetRangeCommand { get; }
         public ICommand SortCommand { get; }
 
-        public DashboardViewModel()
+        public DashboardViewModel(ITimerFactory timerFactory)
         {
+            if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
+            autoRefresh = timerFactory.Create(TimeSpan.FromMinutes(2));
             ReloadCommand = new RelayCommand(async _ => await LoadAsync(), _=> !IsBusy);
             SetRangeCommand = new RelayCommand(async p =>
             {
@@ -190,8 +191,9 @@ namespace CinemaAPP.ViewModels
             autoRefresh.Tick += async (s, e) => await LoadAsync(quiet: true);
             _ = LoadAsync();
         }
-        public void StartAutoRefresh() => autoRefresh.Start();
-        public void StopAutoRefresh() => autoRefresh.Stop();
+        // Màn đang hiện thì tự tải lại; rời màn, đăng xuất hoặc đóng cửa sổ thì dừng
+        public void Activate() => autoRefresh.Start();
+        public void Deactivate() => autoRefresh.Stop();
         // ================= Tải dữ liệu =================
         // quiet = true: tải lại ngầm theo hẹn giờ (không làm mờ màn, lỗi thì giữ số liệu đang hiện)
         private async Task LoadAsync(bool quiet = false)
@@ -226,8 +228,11 @@ namespace CinemaAPP.ViewModels
                 if (!quiet) Clear();      // tải ngầm lỗi: giữ nguyên số đang hiện, chỉ báo lỗi
                 Message = "Không kết nối được cơ sở dữ liệu. Đang thử lại mỗi 2 phút, hoặc bấm Tải lại (nút ⋮ ở góc trên).";
             }
-            IsLoading = false;
-            IsBusy = false;
+            finally
+            {
+                IsLoading = false;
+                IsBusy = false;
+            }
         }
         // Gộp số liệu theo ngày từ dữ liệu có sẵn:
         //   - doanh thu, số vé bán: đơn đã thanh toán (RevenueService.GetByTime), theo NGÀY LẬP ĐƠN

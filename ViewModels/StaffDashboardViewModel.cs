@@ -3,12 +3,12 @@ using System.Windows.Input;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
 using CinemaAPP.Services;
-using System.Windows.Threading;
+
 namespace CinemaAPP.ViewModels
 {
     // Màn Tổng quan của Nhân viên (thiết kế Figma "dashboard-for-staff").
     // Số liệu thật: đơn của chính nhân viên trong ngày (BOOKING) và suất chiếu hôm nay (SHOWTIME/SEAT/TICKET).
-    public class StaffDashboardViewModel : ObservableObject
+    public class StaffDashboardViewModel : ObservableObject, IActivatable
     {
         private const int MaxShowRows = 6;          // số suất hiện ở bảng "Suất chiếu sắp tới"
         private const int MaxSaleRows = 5;          // số đơn hiện ở "Giao dịch gần đây của tôi"
@@ -25,9 +25,20 @@ namespace CinemaAPP.ViewModels
         private readonly CustomerService customers = new();
         private readonly ShiftService shifts = new();
         private ShiftHandover? currentShift;   // null = ca đang mở
-        // Tự tải lại mỗi 1 phút khi màn đang mở (View gọi Start/Stop lúc hiện/ẩn)
-        private readonly DispatcherTimer autoRefresh = new() { Interval = TimeSpan.FromMinutes(1) };
-        private bool isBusy;   // đang tải → bỏ qua lần gọi trùng (hẹn giờ + bấm nút cùng lúc)
+        // Tự tải lại mỗi 1 phút khi màn đang mở (Activate/Deactivate)
+        private readonly IAppTimer autoRefresh;
+
+        // Đang tải → bỏ qua lần gọi trùng (hẹn giờ + bấm nút cùng lúc) và làm mờ nút ⟳
+        private bool isBusy;
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set
+            {
+                if (SetProperty(ref isBusy, value))
+                    CommandManager.InvalidateRequerySuggested();
+            }
+        }
 
         // ================= Người dùng & ca =================
         // Lấy giống màn Hóa đơn ca (MyShiftViewModel) để hai màn khớp số liệu
@@ -122,9 +133,11 @@ namespace CinemaAPP.ViewModels
         public ICommand LookupCommand { get; }
         public ICommand LookupRecentCommand { get; }
 
-        public StaffDashboardViewModel()
+        public StaffDashboardViewModel(ITimerFactory timerFactory)
         {
-            ReloadCommand = new RelayCommand(async _ => await LoadAsync());
+            if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
+            autoRefresh = timerFactory.Create(TimeSpan.FromMinutes(1));
+            ReloadCommand = new RelayCommand(async _ => await LoadAsync(), _ => !IsBusy);
             LookupCommand = new RelayCommand(async _ => await LookupAsync());
             LookupRecentCommand = new RelayCommand(async p =>
             {
@@ -139,9 +152,8 @@ namespace CinemaAPP.ViewModels
         // ================= Tải dữ liệu =================
         private async Task LoadAsync(bool quiet = false)
         {
-            
-            if (isBusy) return;
-            isBusy = true;
+            if (IsBusy) return;
+            IsBusy = true;
             if (!quiet) IsLoading = true;
             DateTime from = ShiftDay, to = ShiftDay.AddDays(1);
             try
@@ -163,10 +175,12 @@ namespace CinemaAPP.ViewModels
             {
                 if (!quiet) Clear();        // tải ngầm lỗi: giữ số liệu đang hiện, chỉ báo lỗi
                 Message = "Không kết nối được cơ sở dữ liệu. Đang thử lại mỗi phút, hoặc bấm ⟳ để tải lại.";
-
             }
-            IsLoading = false;
-            isBusy = false;
+            finally
+            {
+                IsLoading = false;
+                IsBusy = false;
+            }
         }
 
         private void Fill(List<Showtime> shows, List<SaleRecord> sales, DateTime now)
@@ -240,8 +254,9 @@ namespace CinemaAPP.ViewModels
                 LookupMessage = "Không kết nối được cơ sở dữ liệu để tra cứu.";
             }
         }
-        public void StartAutoRefresh() => autoRefresh.Start();
-        public void StopAutoRefresh() => autoRefresh.Stop();
+        // Màn đang hiện thì tự tải lại; rời màn, đăng xuất hoặc đóng cửa sổ thì dừng
+        public void Activate() => autoRefresh.Start();
+        public void Deactivate() => autoRefresh.Stop();
     }
 
     public class UpcomingShowItem

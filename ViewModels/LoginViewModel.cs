@@ -1,6 +1,5 @@
 
 using System.Windows.Input;
-using System.Windows.Threading;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
 using CinemaAPP.Services;
@@ -10,7 +9,9 @@ namespace CinemaAPP.ViewModels
     public class LoginViewModel : ObservableObject
     {
         private readonly AccountService accountService = new AccountService();
-        private readonly DispatcherTimer clock;
+        private readonly IWindowService windowService;     // mở màn chính / thoát app (thay vì View tự làm)
+        private readonly ISessionService sessionService;   // ghi người đăng nhập (thay vì gán thẳng AppSession)
+        private readonly IAppTimer clock;
         private DateTime now = DateTime.Now;
 
         // ---------- Dữ liệu hiển thị trên form ----------
@@ -80,12 +81,14 @@ namespace CinemaAPP.ViewModels
         // ViewModel không đụng control → báo cho View tự làm
         public event EventHandler? PasswordCleared;   // xóa ô mật khẩu, con trỏ về ô mật khẩu
         public event EventHandler? FormCleared;       // xóa cả form, con trỏ về ô tên
-        public event EventHandler? LoginSucceeded;    // mở màn chính
-        public event EventHandler? ExitRequested;  // thoát app
 
-        public LoginViewModel()
+        public LoginViewModel(ITimerFactory timerFactory, IWindowService windowService, ISessionService sessionService)
         {
-            clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
+            this.windowService = windowService ?? throw new ArgumentNullException(nameof(windowService));
+            this.sessionService = sessionService ?? throw new ArgumentNullException(nameof(sessionService));
+
+            clock = timerFactory.Create(TimeSpan.FromSeconds(1));
             clock.Tick += (s, e) =>
             {
                 now = DateTime.Now;
@@ -95,10 +98,10 @@ namespace CinemaAPP.ViewModels
             clock.Start();
             LoginCommand = new RelayCommand(async _ => await LoginAsync(), _=> !IsBusy && !IsDbChecking);
             ClearCommand = new RelayCommand(_ => Clear());
-            ExitCommand = new RelayCommand(_ => 
+            ExitCommand = new RelayCommand(_ =>
             {
-                clock.Stop();
-                ExitRequested?.Invoke(this, EventArgs.Empty);
+                StopClock();
+                this.windowService.ExitApp();
             });
             string? saved = RememberedLogin.Load();
             if (saved != null) { username = saved; rememberMe = true; }
@@ -177,10 +180,13 @@ namespace CinemaAPP.ViewModels
             if (RememberMe) RememberedLogin.Save(user);
             else RememberedLogin.Clear();
 
-            AppSession.CurrentUser = account;
-            clock.Stop();
-            LoginSucceeded?.Invoke(this, EventArgs.Empty);
+            sessionService.SignIn(account);
+            StopClock();
+            windowService.OpenMainWindow();
         }
+
+        // Dừng đồng hồ: khi đăng nhập xong, bấm Thoát, hoặc View báo cửa sổ đã đóng (bấm X)
+        public void StopClock() => clock.Stop();
 
         private void Clear()
         {
