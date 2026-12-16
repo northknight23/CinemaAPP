@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
@@ -21,7 +20,7 @@ namespace CinemaAPP.ViewModels
         private static readonly string[] DayLong =
             { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 
-        private readonly RevenueService service = new RevenueService();
+        private readonly IRevenueService service;   // nhận từ App.xaml.cs, không tự new
 
         // ================= Khoảng thời gian =================
         private string preset = "week";   // "today" | "week" | "month" | "custom"
@@ -143,8 +142,9 @@ namespace CinemaAPP.ViewModels
         public ICommand ApplyCustomCommand { get; }
         public ICommand ReloadCommand { get; }
 
-        public RevenueViewModel()
+        public RevenueViewModel(IRevenueService service)
         {
+            this.service = service ?? throw new ArgumentNullException(nameof(service));
             ApplyCustomCommand = new RelayCommand(async _ => await LoadAsync());
             ReloadCommand = new RelayCommand(async _ => await LoadAsync());
             _ = LoadAsync();
@@ -370,8 +370,8 @@ namespace CinemaAPP.ViewModels
                     Label = b.label,
                     ToolTip = b.tip,
                     ValueText = Million(b.amount),
-                    PointMargin = new Thickness(0, 0, 0, h - 6),     // chấm 12×12, tâm nằm trên đường
-                    TipMargin = new Thickness(0, 0, 0, h + 10),
+                    PointY = -(h - 6),     // chấm 12×12, tâm nằm trên đường
+                    TipY = -(h + 10),
                     IsMax = max > 0 && b.amount == max
                 });
             }

@@ -19,7 +19,8 @@ namespace CinemaAPP.ViewModels
         private const string DbError = "Không kết nối được cơ sở dữ liệu. Kiểm tra SQL Server rồi bấm Tải lại.";
         private const int HistoryCount = 4;
 
-        private readonly CustomerService service = new CustomerService();
+        private readonly ICustomerService service;   // nhận từ App.xaml.cs, không tự new
+        private readonly ISessionService session;
         private List<Customer> all = new List<Customer>();
         private bool keepForm;            // đang lọc lại danh sách → đừng mở lại hồ sơ
         private int historyVersion;           // khách đang tải lịch sử (bỏ kết quả cũ nếu đã đổi khách)
@@ -238,7 +239,7 @@ namespace CinemaAPP.ViewModels
         public bool IsMessageError { get => isMessageError; private set => SetProperty(ref isMessageError, value); }
 
         // ================= Xóa (chỉ Quản lý) =================
-        public bool CanDelete => AppSession.IsAdmin;
+        public bool CanDelete => session.IsAdmin;
         public bool IsDeleteLocked => current != null && current.OrderCount > 0;
         public bool CanPressDelete => !IsDeleteLocked;
         public bool ShowLockNote => CanDelete && IsDeleteLocked;
@@ -258,8 +259,10 @@ namespace CinemaAPP.ViewModels
         public ICommand CancelDeleteCommand { get; }
         public ICommand ReloadCommand { get; }
 
-        public CustomerManagementViewModel()
+        public CustomerManagementViewModel(ICustomerService service, ISessionService session)
         {
+            this.service = service ?? throw new ArgumentNullException(nameof(service));
+            this.session = session ?? throw new ArgumentNullException(nameof(session));
             NewCommand = new RelayCommand(_ => StartNew());
             EditCommand = new RelayCommand(_ => StartEdit(), _ => current != null);
             SaveCommand = new RelayCommand(async _ => await SaveAsync(),_=>!IsBusy);

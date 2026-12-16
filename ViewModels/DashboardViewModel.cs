@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
@@ -18,9 +17,11 @@ namespace CinemaAPP.ViewModels
         private static readonly string[] DayLong =
             { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 
-        private readonly ShowtimeService showtimes = new ShowtimeService();
-        private readonly BookingService booking = new BookingService();
-        private readonly RevenueService revenue = new RevenueService();   // tiền + vé: dùng chung với màn Thống kê doanh thu
+        // Service nhận từ App.xaml.cs (không tự new) để thay được bằng bản giả khi kiểm thử
+        private readonly ShowtimeService showtimes;
+        private readonly BookingService booking;
+        private readonly IRevenueService revenue;   // tiền + vé: dùng chung với màn Thống kê doanh thu
+        private readonly ISessionService session;
         private readonly IAppTimer autoRefresh;   // tự tải lại mỗi 2 phút khi màn đang mở (Activate/Deactivate)
         private bool isBusy;
         public bool IsBusy
@@ -36,7 +37,7 @@ namespace CinemaAPP.ViewModels
         private List<RecentSale> recentAll = new();
 
         // ================= Lời chào & khoảng thời gian =================
-        public string Greeting => "Xin chào, " + (AppSession.CurrentUser?.FullName ?? "Quản trị viên");
+        public string Greeting => "Xin chào, " + (session.CurrentUser?.FullName ?? "Quản trị viên");
 
         private int rangeDays = 7;
         public int RangeDays
@@ -88,8 +89,8 @@ namespace CinemaAPP.ViewModels
         public string[] AxisLabels { get => axisLabels; private set => SetProperty(ref axisLabels, value); }
 
         // Đường trung bình (nét đứt): khoảng cách từ mép trên vùng vẽ
-        private Thickness averageMargin = new Thickness(0, PlotHeight, 0, 0);
-        public Thickness AverageMargin { get => averageMargin; private set => SetProperty(ref averageMargin, value); }
+        private double averageTop = PlotHeight;
+        public double AverageTop { get => averageTop; private set => SetProperty(ref averageTop, value); }
 
         // Đường "TB 3 ngày": chiều cao (pixel) từ đáy vùng vẽ của từng ngày
         private double[] trendHeights = Array.Empty<double>();
@@ -168,8 +169,13 @@ namespace CinemaAPP.ViewModels
         public ICommand SetRangeCommand { get; }
         public ICommand SortCommand { get; }
 
-        public DashboardViewModel(ITimerFactory timerFactory)
+        public DashboardViewModel(IRevenueService revenue, ShowtimeService showtimes, BookingService booking,
+                                  ISessionService session, ITimerFactory timerFactory)
         {
+            this.revenue = revenue ?? throw new ArgumentNullException(nameof(revenue));
+            this.showtimes = showtimes ?? throw new ArgumentNullException(nameof(showtimes));
+            this.booking = booking ?? throw new ArgumentNullException(nameof(booking));
+            this.session = session ?? throw new ArgumentNullException(nameof(session));
             if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
             autoRefresh = timerFactory.Create(TimeSpan.FromMinutes(2));
             ReloadCommand = new RelayCommand(async _ => await LoadAsync(), _=> !IsBusy);
@@ -345,27 +351,25 @@ namespace CinemaAPP.ViewModels
                     TipTickets = $"{Format.Number(d.SoldSeats)} vé",
                     TipPrevious = $"Cùng kỳ trước ({p.Day:dd'/'MM}): {Format.Number(p.SoldSeats)} vé",
                     TipOccupancy = $"Lấp đầy: {Format.Number((int)Math.Round(occupancy[i]))}%",
-                    PointMargin = PointAt(heights[i] - 6, offsets[i]),
+                    PointX = offsets[i],
+                    PointY = -(heights[i] - 6),   // điểm 12×12: tâm nằm đúng độ cao của đường
                     HasPrevOccupancy = p.Seats > 0,
                     TipPrevDate = $"{DayLong[(int)p.Day.DayOfWeek]},{p.Day:dd'/'MM'/'yyyy}",
                     TipPrevTickets =$"{Format.Number(p.SoldSeats)} vé",
                     TipPrevOccupancy = $"Lấp đầy: {Format.Number((int)Math.Round(prevOccupancy[i]))}%",
-                    PrevPointMargin = PointAt(double.IsNaN(prevHeights[i]) ? 0 : prevHeights[i] - 6, prevOffset),
+                    PrevPointX = prevOffset,
+                    PrevPointY = double.IsNaN(prevHeights[i]) ? 0 : -(prevHeights[i] - 6),
                 });
             }
 
             double average = current.Average(d => d.SoldSeats);
-            AverageMargin = new Thickness(0, PlotHeight - average / axisMax * PlotHeight, 0, 0);
+            AverageTop = PlotHeight - average / axisMax * PlotHeight;
             TrendOffsets = offsets;
             TrendHeights = heights;
             PrevTrendOffsets = previous.Select(_ => prevOffset).ToArray();
             PrevTrendHeights = prevHeights;
             ShowPrevTrend = showPrev;
         }
-        // Điểm 12x12 đang căn giữa ô: muốn dịch ngang `offset` px thì chêm margin một bên = 2 × offset
-        private static Thickness PointAt(double bottom, double offset) =>
-            new Thickness(Math.Max(0, 2 * offset), 0, Math.Max(0, -2 * offset), bottom);
-
         // Bước chia trục đẹp: 1, 2, 2.5, 3, 4, 5 × 10^k (tối thiểu 25 vé / vạch)
         private static double NiceStep(double raw)
         {
@@ -522,15 +526,17 @@ namespace CinemaAPP.ViewModels
         public string TipPrevious { get; init; } = "";
         public string TipOccupancy { get; init; } = "";
 
-        // Điểm "TB 3 ngày" của ngày này (phần tử riêng để rê chuột hiện chú thích)
-        public Thickness PointMargin { get; init; }
-      
+        // Điểm "TB 3 ngày" của ngày này (phần tử riêng để rê chuột hiện chú thích).
+        // Độ dịch (pixel) so với vị trí giữa ô, sát đáy: X dương = sang phải, Y âm = lên trên.
+        // ViewModel chỉ đưa số; View dịch điểm bằng TranslateTransform (không dùng Thickness của WPF).
+        public double PointX { get; init; }
+        public double PointY { get; init; }
 
         // Điểm "Lấp đầy kỳ trước": nằm đúng tâm cột kỳ trước
         public bool HasPrevOccupancy { get; init; }   // kỳ trước ngày này có suất chiếu → mới hiện điểm
         public string TipPrevOccupancy { get; init; } = "";
-        public Thickness PrevPointMargin { get; init; }
-       
+        public double PrevPointX { get; init; }
+        public double PrevPointY { get; init; }
     }
 
     // Một dòng ở cột "Giao dịch mới nhất". Kind: sale | member | cancel (View chọn icon theo Kind).

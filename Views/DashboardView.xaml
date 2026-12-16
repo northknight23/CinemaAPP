@@ -231,10 +231,14 @@
                                     </Grid>
 
                                     <!-- Trung bình kỳ này (nét đứt) -->
-                                    <Line VerticalAlignment="Top" Margin="{Binding AverageMargin}" Y1="0.5" Y2="0.5"
+                                    <Line VerticalAlignment="Top" Y1="0.5" Y2="0.5"
                                           X2="{Binding ActualWidth, ElementName=Plot}"
                                           Stroke="{StaticResource IconBrush}" StrokeThickness="1" StrokeDashArray="5 4"
-                                          ToolTip="Trung bình mỗi ngày"/>
+                                          ToolTip="Trung bình mỗi ngày">
+                                        <Line.RenderTransform>
+                                            <TranslateTransform Y="{Binding AverageTop}"/>
+                                        </Line.RenderTransform>
+                                    </Line>
 
                                     <!-- Cột: kỳ này + kỳ trước -->
                                     <ItemsControl ItemsSource="{Binding ChartDays}" Margin="10,0">
@@ -348,9 +352,11 @@
                                                     <!-- Điểm lấp đầy kỳ trước: tâm cột kỳ trước -->
                                                     <Grid x:Name="prevHit" Width="12" Height="12" Background="Transparent" Cursor="Hand"
                                                           HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                                          Margin="{Binding PrevPointMargin}"
                                                           Visibility="{Binding HasPrevOccupancy, Converter={StaticResource BoolToVis}}"
                                                           ToolTipService.InitialShowDelay="0" ToolTipService.ShowDuration="60000">
+                                                        <Grid.RenderTransform>
+                                                            <TranslateTransform X="{Binding PrevPointX}" Y="{Binding PrevPointY}"/>
+                                                        </Grid.RenderTransform>
 
                                                         <Grid.ToolTip>
                                                             <ToolTip Style="{StaticResource NavyTip}">
@@ -375,8 +381,10 @@
 
                                                     <Grid x:Name="hit" Width="12" Height="12" Background="Transparent" Cursor="Hand"
                                                           HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                                          Margin="{Binding PointMargin}"
                                                           ToolTipService.InitialShowDelay="0" ToolTipService.ShowDuration="60000">
+                                                        <Grid.RenderTransform>
+                                                            <TranslateTransform X="{Binding PointX}" Y="{Binding PointY}"/>
+                                                        </Grid.RenderTransform>
                                                         <Grid.ToolTip>
                                                             <ToolTip Style="{StaticResource NavyTip}">
                                                                 <StackPanel TextElement.FontSize="12.5">

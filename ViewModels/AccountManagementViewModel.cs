@@ -21,7 +21,8 @@ namespace CinemaAPP.ViewModels
         private const string DbError = "Không kết nối được cơ sở dữ liệu. Kiểm tra SQL Server rồi bấm Tải lại.";
         private const int SalesCount = 4;
 
-        private readonly AccountService service = new AccountService();
+        private readonly IAccountService service;   // nhận từ App.xaml.cs, không tự new
+        private readonly ISessionService session;
         private List<Account> all = new List<Account>();
         private bool keepForm;          // đang lọc lại danh sách → đừng mở lại hồ sơ
         private int salesVersion;       // lần tải "Bán gần đây" mới nhất (bỏ kết quả của lần tải cũ)
@@ -121,7 +122,7 @@ namespace CinemaAPP.ViewModels
         private Account? current;
         public Account? Current { get => current; private set => SetProperty(ref current, value); }
 
-        public bool IsSelf => current != null && current.AccountID == AppSession.CurrentUser?.AccountID;
+        public bool IsSelf => current != null && current.AccountID == session.CurrentUser?.AccountID;
         public string ProfileSubText => current == null ? "" : current.AtUsername + (IsSelf ? " · đang đăng nhập" : "");
         public bool IsStaffProfile => current != null && !current.IsAdmin;
         public bool IsAdminProfile => current != null && current.IsAdmin;
@@ -282,8 +283,10 @@ namespace CinemaAPP.ViewModels
         // Nhờ View xóa 2 ô PasswordBox (ViewModel không đụng control)
         public event EventHandler? PasswordsCleared;
 
-        public AccountManagementViewModel()
+        public AccountManagementViewModel(IAccountService service, ISessionService session)
         {
+            this.service = service ?? throw new ArgumentNullException(nameof(service));
+            this.session = session ?? throw new ArgumentNullException(nameof(session));
            
             NewCommand = new RelayCommand(_ => StartNew());
             EditCommand = new RelayCommand(_ => StartEdit(resetPassword: false), _ => current != null);
@@ -326,7 +329,7 @@ namespace CinemaAPP.ViewModels
                 IsLoading = false;
             }
 
-            int? selfId = AppSession.CurrentUser?.AccountID;
+            int? selfId = session.CurrentUser?.AccountID;
             foreach (Account a in all) a.IsSelf = a.AccountID == selfId;
 
             MonthOrdersValue = Format.Number(month.ThisMonth);
@@ -550,7 +553,7 @@ namespace CinemaAPP.ViewModels
                     done = $"Đã cập nhật @{username}" + (changePassword ? " và đặt mật khẩu mới." : ".");
 
                     // Sửa chính mình → cập nhật tên đang hiển thị trên app
-                    if (self && AppSession.CurrentUser != null) AppSession.CurrentUser.FullName = name;
+                    if (self && session.CurrentUser != null) session.CurrentUser.FullName = name;
                 }
                 if (await LoadAsync(id)) ShowSuccess(done);
                 else

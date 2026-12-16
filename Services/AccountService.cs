@@ -6,7 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace CinemaAPP.Services
 {
-    public class AccountService
+    public class AccountService : IAccountService
     {
         // Mã lỗi SQL Server hay gặp
         private const int ForeignKeyViolation = 547;

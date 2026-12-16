@@ -8,7 +8,7 @@ namespace CinemaAPP.ViewModels
 {
     public class LoginViewModel : ObservableObject
     {
-        private readonly AccountService accountService = new AccountService();
+        private readonly IAccountService accountService;   // nhận từ App.xaml.cs, không tự new
         private readonly IWindowService windowService;     // mở màn chính / thoát app (thay vì View tự làm)
         private readonly ISessionService sessionService;   // ghi người đăng nhập (thay vì gán thẳng AppSession)
         private readonly IAppTimer clock;
@@ -82,8 +82,9 @@ namespace CinemaAPP.ViewModels
         public event EventHandler? PasswordCleared;   // xóa ô mật khẩu, con trỏ về ô mật khẩu
         public event EventHandler? FormCleared;       // xóa cả form, con trỏ về ô tên
 
-        public LoginViewModel(ITimerFactory timerFactory, IWindowService windowService, ISessionService sessionService)
+        public LoginViewModel(IAccountService accountService, ITimerFactory timerFactory, IWindowService windowService, ISessionService sessionService)
         {
+            this.accountService = accountService ?? throw new ArgumentNullException(nameof(accountService));
             if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
             this.windowService = windowService ?? throw new ArgumentNullException(nameof(windowService));
             this.sessionService = sessionService ?? throw new ArgumentNullException(nameof(sessionService));

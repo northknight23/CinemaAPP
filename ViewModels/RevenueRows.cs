@@ -1,4 +1,3 @@
-using System.Windows;
 
 namespace CinemaAPP.ViewModels
 {
@@ -10,8 +9,9 @@ namespace CinemaAPP.ViewModels
         public string Label { get; set; } = "";        // "T7 14", "14", "09–12h"
         public string ToolTip { get; set; } = "";      // "T7 14/11/2026: 30.812.000 đ"
         public string ValueText { get; set; } = "";    // "36,3 tr" (chỉ hiện ở mốc cao nhất)
-        public Thickness PointMargin { get; set; }     // đẩy chấm tròn lên đúng độ cao của đường
-        public Thickness TipMargin { get; set; }       // nhãn vàng nằm ngay trên chấm
+        // Độ dịch dọc (pixel, âm = lên trên) tính từ đáy biểu đồ; View dịch bằng TranslateTransform.Y
+        public double PointY { get; set; }             // chấm tròn nằm đúng độ cao của đường
+        public double TipY { get; set; }               // nhãn vàng nằm ngay trên chấm
         public bool IsMax { get; set; }                // mốc cao nhất → chấm vàng + nhãn
     }
 

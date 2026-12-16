@@ -5,7 +5,7 @@ using Microsoft.Data.SqlClient;
 
 namespace CinemaAPP.Services
 {
-    public class CustomerService
+    public class CustomerService : ICustomerService
     {
         private const int ForeignKeyViolation = 547;
         private const int UniqueViolation = 2627;

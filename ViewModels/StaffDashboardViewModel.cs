@@ -19,11 +19,14 @@ namespace CinemaAPP.ViewModels
             { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 
         // Khách vừa tra cứu: giữ trong cả phiên làm việc (đổi màn rồi quay lại vẫn còn)
-       private ObservableCollection<Customer> recentLookups => AppSession.RecentLookups;
-        private readonly ShowtimeService dashboard = new();
-        private readonly BookingService booking = new();
-        private readonly CustomerService customers = new();
-        private readonly ShiftService shifts = new();
+        private ObservableCollection<Customer> recentLookups => session.RecentLookups;
+
+        // Service nhận từ App.xaml.cs (không tự new) để thay được bằng bản giả khi kiểm thử
+        private readonly ShowtimeService dashboard;
+        private readonly BookingService booking;
+        private readonly ICustomerService customers;
+        private readonly ShiftService shifts;
+        private readonly ISessionService session;
         private ShiftHandover? currentShift;   // null = ca đang mở
         // Tự tải lại mỗi 1 phút khi màn đang mở (Activate/Deactivate)
         private readonly IAppTimer autoRefresh;
@@ -42,8 +45,8 @@ namespace CinemaAPP.ViewModels
 
         // ================= Người dùng & ca =================
         // Lấy giống màn Hóa đơn ca (MyShiftViewModel) để hai màn khớp số liệu
-        public string StaffName { get; } = AppSession.CurrentUser?.FullName ?? "Quản trị viên";
-        public string StaffUsername { get; } = AppSession.CurrentUser?.Username ?? "admin";
+        public string StaffName { get; }
+        public string StaffUsername { get; }
         public DateTime ShiftDay { get; } = DateTime.Today;
 
         public string Greeting => "Xin chào, " + StaffName;
@@ -133,8 +136,16 @@ namespace CinemaAPP.ViewModels
         public ICommand LookupCommand { get; }
         public ICommand LookupRecentCommand { get; }
 
-        public StaffDashboardViewModel(ITimerFactory timerFactory)
+        public StaffDashboardViewModel(ShowtimeService showtimes, BookingService booking, ICustomerService customers,
+                                       ShiftService shifts, ISessionService session, ITimerFactory timerFactory)
         {
+            dashboard = showtimes ?? throw new ArgumentNullException(nameof(showtimes));
+            this.booking = booking ?? throw new ArgumentNullException(nameof(booking));
+            this.customers = customers ?? throw new ArgumentNullException(nameof(customers));
+            this.shifts = shifts ?? throw new ArgumentNullException(nameof(shifts));
+            this.session = session ?? throw new ArgumentNullException(nameof(session));
+            StaffName = session.CurrentUser?.FullName ?? "Quản trị viên";
+            StaffUsername = session.CurrentUser?.Username ?? "admin";
             if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
             autoRefresh = timerFactory.Create(TimeSpan.FromMinutes(1));
             ReloadCommand = new RelayCommand(async _ => await LoadAsync(), _ => !IsBusy);

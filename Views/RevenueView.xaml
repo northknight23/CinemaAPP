@@ -166,8 +166,10 @@
                                         <Grid>
                                             <!-- Canvas rộng 0 để nhãn không bị cắt khi cột hẹp (xem cả tháng) -->
                                             <Canvas Width="0" Height="22" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                                                    Margin="{Binding TipMargin}"
                                                     Visibility="{Binding IsMax, Converter={StaticResource BoolToVis}}">
+                                                <Canvas.RenderTransform>
+                                                    <TranslateTransform Y="{Binding TipY}"/>
+                                                </Canvas.RenderTransform>
                                                 <Grid Width="90" Height="22" Canvas.Left="-45">
                                                     <Border HorizontalAlignment="Center" Background="{StaticResource GoldBrush}" CornerRadius="6" Padding="8,2">
                                                         <TextBlock Text="{Binding ValueText}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource NavyBrush}"/>
@@ -175,8 +177,10 @@
                                                 </Grid>
                                             </Canvas>
                                             <Ellipse Style="{StaticResource RevTrendDot}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                                                     Margin="{Binding PointMargin}"
                                                      ToolTipService.InitialShowDelay="0" ToolTipService.ShowDuration="60000">
+                                                <Ellipse.RenderTransform>
+                                                    <TranslateTransform Y="{Binding PointY}"/>
+                                                </Ellipse.RenderTransform>
                                                 <Ellipse.ToolTip>
                                                     <ToolTip Style="{StaticResource NavyTip}">
                                                         <TextBlock Text="{Binding ToolTip}" Foreground="{StaticResource OnNavyBrush}"/>
