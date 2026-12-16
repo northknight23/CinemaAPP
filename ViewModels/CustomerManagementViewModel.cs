@@ -417,7 +417,6 @@ namespace CinemaAPP.ViewModels
 
         private async void LoadHistory(Customer c)
         {
-            historyVersion = c.CustomerID;
             int version = ++historyVersion;
             RecentPurchases.Clear();
             OnPropertyChanged(nameof(HasHistory));

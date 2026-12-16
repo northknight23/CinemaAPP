@@ -213,7 +213,8 @@ namespace CinemaAPP.Services
             cmd.Parameters.Add("@AccountID", SqlDbType.Int).Value = accountId;
             if (changePassword)
                 cmd.Parameters.Add("@PasswordHash", SqlDbType.NVarChar, 256).Value = PasswordHasher.Hash(newPassword!);
-            cmd.ExecuteNonQuery();
+            if (cmd.ExecuteNonQuery() == 0)
+                throw new InvalidOperationException("Tài khoản này không còn trong hệ thống (có thể đã bị xóa ở máy khác). Bấm Tải lại.");
         }
 
         // Xóa tài khoản. Đã lập đơn → SQL chặn bằng khóa ngoại (lỗi 547).
@@ -222,15 +223,18 @@ namespace CinemaAPP.Services
             using SqlConnection conn = Db.Open();
             using var cmd = new SqlCommand("DELETE FROM ACCOUNT WHERE AccountID = @AccountID", conn);
             cmd.Parameters.Add("@AccountID", SqlDbType.Int).Value = accountId;
+            int rows;
             try
             {
-                cmd.ExecuteNonQuery();
+                rows = cmd.ExecuteNonQuery();
             }
             catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
             {
                 throw new InvalidOperationException(
                     "Không thể xóa: tài khoản này đã lập đơn bán vé (ràng buộc khóa ngoại).");
             }
+            if (rows == 0)
+                throw new InvalidOperationException("Tài khoản này không còn trong hệ thống (có thể đã bị xóa ở máy khác). Bấm Tải lại.");
         }
         public void SetActive(int accountId, bool active)
         {
