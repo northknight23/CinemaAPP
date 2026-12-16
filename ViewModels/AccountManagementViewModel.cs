@@ -621,7 +621,13 @@ namespace CinemaAPP.ViewModels
                 await Task.Run(() => service.Delete(a.AccountID));
                 ClosePanel();
                 if (await LoadAsync(null)) ShowSuccess($"Đã xóa tài khoản @{a.Username}.");
-                else ShowError($"Đã xóa tài khoản @{a.Username}. Hãy bấm Tải lại.");
+                else
+                {
+                    // Đã xóa trong CSDL nhưng chưa tải lại được: bỏ dòng đó khỏi danh sách đang hiện
+                    all.RemoveAll(x => x.AccountID == a.AccountID);
+                    ApplyFilter();
+                    ShowError($"Đã xóa tài khoản @{a.Username}. Hãy bấm Tải lại.");
+                }
             }
             catch (InvalidOperationException ex) { IsConfirmingDelete = false; ShowError(ex.Message); }
             catch (Exception) { IsConfirmingDelete = false; ShowError(DbError); }

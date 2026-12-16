@@ -225,7 +225,7 @@ namespace CinemaAPP.ViewModels
 
                 // Cả 4 đã xong nên đọc .Result không phải chờ, không chặn luồng giao diện
                 var stats = BuildDailyStats(from, to, dailyTask.Result, showsTask.Result);
-                Fill(stats, days, salesTask.Result.Select(b => new SaleRecord(b)).ToList(), ySameTask.Result);
+                Fill(stats, days, salesTask.Result.Select(b => new SaleRecord(b)).ToList(), ySameTask.Result, animate: !quiet);
                 Message = "";             // tải được → tắt thông báo lỗi cũ (nếu có)
             }
 
@@ -262,7 +262,8 @@ namespace CinemaAPP.ViewModels
             }
             return list;
         }
-        private void Fill(List<DailyStat> stats, int days, List<SaleRecord> sales, RevenueSummary ySame)
+        // animate = false khi tải ngầm theo hẹn giờ: vẽ lại cột nhưng không cho mọc lên lại (đỡ rối mắt)
+        private void Fill(List<DailyStat> stats, int days, List<SaleRecord> sales, RevenueSummary ySame, bool animate)
         {
             var current = stats.Skip(days).ToList();      // RangeDays ngày gần nhất, ngày cuối = hôm nay
             var previous = stats.Take(days).ToList();     // cùng số ngày ngay trước đó
@@ -293,7 +294,7 @@ namespace CinemaAPP.ViewModels
             canCompare = prevShowDays >= curShowDays;
             OnPropertyChanged(nameof(CompareText));
             TotalDelta = canCompare ? DeltaInfo.Percent(total, previous.Sum(d => d.SoldSeats), "") : null;
-            FillChart(current, previous);
+            FillChart(current, previous, animate);
 
             // ---- Hoạt động & bảng giao dịch ----
             allActivities = BuildActivities(sales);
@@ -302,7 +303,7 @@ namespace CinemaAPP.ViewModels
             RefreshRecent();
         }
 
-        private void FillChart(List<DailyStat> current, List<DailyStat> previous)
+        private void FillChart(List<DailyStat> current, List<DailyStat> previous, bool animate)
         {
             double max = Math.Max(current.Max(d => d.SoldSeats), previous.Max(d => d.SoldSeats));
             // Chừa ~15% phía trên để nhãn "Hôm nay: N" không bị cắt khi cột hôm nay cao nhất
@@ -340,6 +341,7 @@ namespace CinemaAPP.ViewModels
                 bool isToday = i == current.Count - 1;
                 ChartDays.Add(new ChartDay
                 {
+                    Animate = animate,
                     Label = current.Count <= 7 ? $"{DayShort[(int)d.Day.DayOfWeek]} {d.Day:dd'/'MM}" : d.Day.ToString("dd'/'MM"),
                     CurrentHeight = Height(d.SoldSeats),
                     PreviousHeight = Height(p.SoldSeats),
@@ -518,6 +520,7 @@ namespace CinemaAPP.ViewModels
         public bool HasPrevious { get; init; }   // kỳ trước có vé → mới vẽ cột kỳ trước
         public double BarWidth { get; init; }
         public bool IsToday { get; init; }
+        public bool Animate { get; init; }      // true → cột mọc lên từ đáy (AnimGrowBar); tải ngầm thì false
         public string ChipText { get; init; } = "";
         public string TipDate { get; init; } = "";
         public string TipTickets { get; init; } = "";   // vé của các suất chiếu trong ngày (gồm cả vé bán trước)
