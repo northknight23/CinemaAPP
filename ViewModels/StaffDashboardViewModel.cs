@@ -3,12 +3,12 @@ using System.Windows.Input;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
 using CinemaAPP.Services;
-using System.Windows.Threading;
+
 namespace CinemaAPP.ViewModels
 {
     // Màn Tổng quan của Nhân viên (thiết kế Figma "dashboard-for-staff").
     // Số liệu thật: đơn của chính nhân viên trong ngày (BOOKING) và suất chiếu hôm nay (SHOWTIME/SEAT/TICKET).
-    public class StaffDashboardViewModel : ObservableObject
+    public class StaffDashboardViewModel : ObservableObject, IActivatable
     {
         private const int MaxShowRows = 6;          // số suất hiện ở bảng "Suất chiếu sắp tới"
         private const int MaxSaleRows = 5;          // số đơn hiện ở "Giao dịch gần đây của tôi"
@@ -19,21 +19,34 @@ namespace CinemaAPP.ViewModels
             { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 
         // Khách vừa tra cứu: giữ trong cả phiên làm việc (đổi màn rồi quay lại vẫn còn)
-        private static readonly Dictionary<string, ObservableCollection<Customer>> lookupsByUser = new();
-        private ObservableCollection<Customer> recentLookups => lookupsByUser.TryGetValue(StaffUsername, out var list) ? list : lookupsByUser[StaffUsername] = new();
-        private readonly ShowtimeService dashboard = new();
-        private readonly BookingService booking = new();
-        private readonly CustomerService customers = new();
-        private readonly ShiftService shifts = new();
+        private ObservableCollection<Customer> recentLookups => session.RecentLookups;
+
+        // Service nhận từ App.xaml.cs (không tự new) để thay được bằng bản giả khi kiểm thử
+        private readonly ShowtimeService dashboard;
+        private readonly BookingService booking;
+        private readonly ICustomerService customers;
+        private readonly ShiftService shifts;
+        private readonly ISessionService session;
         private ShiftHandover? currentShift;   // null = ca đang mở
-        // Tự tải lại mỗi 1 phút khi màn đang mở (View gọi Start/Stop lúc hiện/ẩn)
-        private readonly DispatcherTimer autoRefresh = new() { Interval = TimeSpan.FromMinutes(1) };
-        private bool isBusy;   // đang tải → bỏ qua lần gọi trùng (hẹn giờ + bấm nút cùng lúc)
+        // Tự tải lại mỗi 1 phút khi màn đang mở (Activate/Deactivate)
+        private readonly IAppTimer autoRefresh;
+
+        // Đang tải → bỏ qua lần gọi trùng (hẹn giờ + bấm nút cùng lúc) và làm mờ nút ⟳
+        private bool isBusy;
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set
+            {
+                if (SetProperty(ref isBusy, value))
+                    CommandManager.InvalidateRequerySuggested();
+            }
+        }
 
         // ================= Người dùng & ca =================
         // Lấy giống màn Hóa đơn ca (MyShiftViewModel) để hai màn khớp số liệu
-        public string StaffName { get; } = AppSession.CurrentUser?.FullName ?? "Quản trị viên";
-        public string StaffUsername { get; } = AppSession.CurrentUser?.Username ?? "admin";
+        public string StaffName { get; }
+        public string StaffUsername { get; }
         public DateTime ShiftDay { get; } = DateTime.Today;
 
         public string Greeting => "Xin chào, " + StaffName;
@@ -123,9 +136,19 @@ namespace CinemaAPP.ViewModels
         public ICommand LookupCommand { get; }
         public ICommand LookupRecentCommand { get; }
 
-        public StaffDashboardViewModel()
+        public StaffDashboardViewModel(ShowtimeService showtimes, BookingService booking, ICustomerService customers,
+                                       ShiftService shifts, ISessionService session, ITimerFactory timerFactory)
         {
-            ReloadCommand = new RelayCommand(async _ => await LoadAsync());
+            dashboard = showtimes ?? throw new ArgumentNullException(nameof(showtimes));
+            this.booking = booking ?? throw new ArgumentNullException(nameof(booking));
+            this.customers = customers ?? throw new ArgumentNullException(nameof(customers));
+            this.shifts = shifts ?? throw new ArgumentNullException(nameof(shifts));
+            this.session = session ?? throw new ArgumentNullException(nameof(session));
+            StaffName = session.CurrentUser?.FullName ?? "Quản trị viên";
+            StaffUsername = session.CurrentUser?.Username ?? "admin";
+            if (timerFactory == null) throw new ArgumentNullException(nameof(timerFactory));
+            autoRefresh = timerFactory.Create(TimeSpan.FromMinutes(1));
+            ReloadCommand = new RelayCommand(async _ => await LoadAsync(), _ => !IsBusy);
             LookupCommand = new RelayCommand(async _ => await LookupAsync());
             LookupRecentCommand = new RelayCommand(async p =>
             {
@@ -140,18 +163,18 @@ namespace CinemaAPP.ViewModels
         // ================= Tải dữ liệu =================
         private async Task LoadAsync(bool quiet = false)
         {
-            if (isBusy) return;
-            isBusy = true;
+            if (IsBusy) return;
+            IsBusy = true;
             if (!quiet) IsLoading = true;
             DateTime from = ShiftDay, to = ShiftDay.AddDays(1);
             try
             {
-                var result = await Task.Run(() => (
-                    shows: dashboard.GetRange(from, to),
-                    sales: booking.GetSales(from, to),
-                    shift: shifts.GetForStaff(from, StaffUsername)));
-                Fill(result.shows, result.sales.Select(b => new SaleRecord(b)).ToList(), DateTime.Now);
-                currentShift = result.shift;
+                Task<List<Showtime>> showsTask = Task.Run(() => dashboard.GetRange(from, to));
+                Task<List<Booking>> salesTask = Task.Run(() => booking.GetSales(from, to));
+                Task<ShiftHandover?> shiftTask = Task.Run(() => shifts.GetForStaff(from, StaffUsername));
+                await Task.WhenAll(showsTask, salesTask,shiftTask);
+                Fill(showsTask.Result, salesTask.Result.Select(b => new SaleRecord(b)).ToList(), DateTime.Now);
+                currentShift = shiftTask.Result;
                 OnPropertyChanged(nameof(ShiftStatusKind));
                 OnPropertyChanged(nameof(ShiftStatusText));
                 OnPropertyChanged(nameof(ShiftStatusTone));
@@ -163,10 +186,12 @@ namespace CinemaAPP.ViewModels
             {
                 if (!quiet) Clear();        // tải ngầm lỗi: giữ số liệu đang hiện, chỉ báo lỗi
                 Message = "Không kết nối được cơ sở dữ liệu. Đang thử lại mỗi phút, hoặc bấm ⟳ để tải lại.";
-
             }
-            IsLoading = false;
-            isBusy = false;
+            finally
+            {
+                IsLoading = false;
+                IsBusy = false;
+            }
         }
 
         private void Fill(List<Showtime> shows, List<SaleRecord> sales, DateTime now)
@@ -210,8 +235,10 @@ namespace CinemaAPP.ViewModels
         }
 
         // ================= Tra cứu khách =================
+        private int lookupVersion;
         private async Task LookupAsync()
         {
+            int version = ++lookupVersion;
             LookupResult = null;
             IsLookupError = false;
             string phone = new string(PhoneQuery.Where(char.IsDigit).ToArray());
@@ -221,6 +248,7 @@ namespace CinemaAPP.ViewModels
             try
             {
                 Customer? c = await Task.Run(() => customers.FindByPhone(phone));
+                if (version != lookupVersion) return;
                 if (c == null) { LookupMessage = $"Không có khách thành viên nào dùng số {phone}."; return; }
 
                 LookupResult = c;
@@ -232,12 +260,14 @@ namespace CinemaAPP.ViewModels
             }
             catch (Exception)
             {
+                if (version != lookupVersion) return;
                 IsLookupError = true;
                 LookupMessage = "Không kết nối được cơ sở dữ liệu để tra cứu.";
             }
         }
-        public void StartAutoRefresh() => autoRefresh.Start();
-        public void StopAutoRefresh() => autoRefresh.Stop();
+        // Màn đang hiện thì tự tải lại; rời màn, đăng xuất hoặc đóng cửa sổ thì dừng
+        public void Activate() => autoRefresh.Start();
+        public void Deactivate() => autoRefresh.Stop();
     }
 
     public class UpcomingShowItem

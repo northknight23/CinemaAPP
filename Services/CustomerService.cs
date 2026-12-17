@@ -5,7 +5,7 @@ using Microsoft.Data.SqlClient;
 
 namespace CinemaAPP.Services
 {
-    public class CustomerService
+    public class CustomerService : ICustomerService
     {
         private const int ForeignKeyViolation = 547;
         private const int UniqueViolation = 2627;
@@ -134,9 +134,17 @@ namespace CinemaAPP.Services
         public Customer? FindByPhone(string phone)
         {
             using SqlConnection conn = Db.Open();
+            // Hạng thành viên tính từ TotalSpent → phải đọc kèm tổng chi tiêu (cùng cách tính với GetAll:
+            // chỉ đơn đã thanh toán), nếu không khách nào tra cứu ra cũng thành hạng "Thường".
             using var cmd = new SqlCommand(
-                "SELECT CustomerID, FullName, Phone, Points FROM CUSTOMER WHERE Phone = @Phone", conn);
+                @"SELECT c.CustomerID, c.FullName, c.Phone, c.Points,
+                         ISNULL((SELECT SUM(b.TotalAmount) FROM BOOKING b
+                                 WHERE b.CustomerID = c.CustomerID AND b.BookingStatus = @Paid AND b.CreatedAt <= @Now), 0) AS TotalSpent
+                  FROM CUSTOMER c
+                  WHERE c.Phone = @Phone", conn);
             cmd.Parameters.Add("@Phone", SqlDbType.NVarChar, 15).Value = phone;
+            cmd.Parameters.Add("@Paid", SqlDbType.NVarChar, 20).Value = BookingStatus.Paid.ToString();
+            cmd.Parameters.Add("@Now", SqlDbType.DateTime2).Value = DateTime.Now;
 
             using SqlDataReader r = cmd.ExecuteReader();
             if (!r.Read()) return null;
@@ -145,7 +153,8 @@ namespace CinemaAPP.Services
                 CustomerID = r.GetInt32(0),
                 FullName = r.GetString(1),
                 Phone = r.GetString(2),
-                Points = r.GetInt32(3)
+                Points = r.GetInt32(3),
+                TotalSpent = r.GetDecimal(4)
             };
         }
 
@@ -180,15 +189,16 @@ namespace CinemaAPP.Services
             cmd.Parameters.Add("@FullName", SqlDbType.NVarChar, 100).Value = fullName;
             cmd.Parameters.Add("@Phone", SqlDbType.NVarChar, 15).Value = phone;
             cmd.Parameters.Add("@CustomerID", SqlDbType.Int).Value = customerId;
-
+            int rows;
             try
             {
-                cmd.ExecuteNonQuery();
+                rows = cmd.ExecuteNonQuery();
             }
             catch (SqlException ex) when (ex.Number == UniqueViolation || ex.Number == UniqueIndexViolation)
             {
                 throw new InvalidOperationException("Số điện thoại này đã thuộc về khách khác.");
             }
+            if (rows == 0) throw new InvalidOperationException("Khách này không còn trong hệ thống (có thể đã bị xóa ở máy khác). Bấm Tải lại.");
         }
 
         // Xóa khách. Đã có đơn → SQL chặn bằng khóa ngoại (lỗi 547).
@@ -197,15 +207,17 @@ namespace CinemaAPP.Services
             using SqlConnection conn = Db.Open();
             using var cmd = new SqlCommand("DELETE FROM CUSTOMER WHERE CustomerID = @CustomerID", conn);
             cmd.Parameters.Add("@CustomerID", SqlDbType.Int).Value = customerId;
+            int rows;
             try
             {
-                cmd.ExecuteNonQuery();
+                rows = cmd.ExecuteNonQuery();
             }
             catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
             {
                 throw new InvalidOperationException(
                     "Không thể xóa: khách đã có đơn mua vé (ràng buộc khóa ngoại).");
             }
+            if (rows == 0) throw new InvalidOperationException("Khách này không còn trong hệ thống (có thể đã bị xóa ở máy khác). Bấm Tải lại.");
         }
     }
 }

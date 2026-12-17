@@ -272,7 +272,7 @@
         </UniformGrid>
 
         <!-- ===================== THÔNG BÁO ===================== -->
-        <Border Grid.Row="2" Style="{StaticResource MgmtBanner}" Margin="0,0,0,14"
+        <Border Grid.Row="2" Style="{StaticResource AnimBanner}" Margin="0,0,0,14"
                 Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="13.5" FontWeight="SemiBold"/>
         </Border>
@@ -381,7 +381,7 @@
                         </Button>
                     </StackPanel>
                     <TextBlock Grid.Row="2" Text="Đang tải…" Margin="18,44" HorizontalAlignment="Center" VerticalAlignment="Top"
-                               Foreground="{StaticResource TextMutedBrush}"
+                               Style="{StaticResource AnimLoadingText}"
                                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
 
                     <TextBlock Grid.Row="3" Style="{StaticResource MgmtHint}" Margin="18,12" Text="{Binding FooterText}"/>
@@ -389,7 +389,7 @@
             </Border>
 
             <!-- Khung bên phải: chỉ hiện khi đã chọn khách hoặc đang thêm khách -->
-            <Border Grid.Column="1" Style="{StaticResource MgmtCard}" Width="420" Margin="20,0,0,0" VerticalAlignment="Top"
+            <Border Grid.Column="1" Style="{StaticResource AnimSidePanel}" Width="420" Margin="20,0,0,0" VerticalAlignment="Top"
                     Visibility="{Binding IsPanelVisible, Converter={StaticResource BoolToVis}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="{Binding ActualHeight, ElementName=bodyGrid}">
                     <Grid Margin="22,20">

@@ -19,10 +19,11 @@ namespace CinemaAPP.ViewModels
         private const string DbError = "Không kết nối được cơ sở dữ liệu. Kiểm tra SQL Server rồi bấm Tải lại.";
         private const int HistoryCount = 4;
 
-        private readonly CustomerService service = new CustomerService();
+        private readonly ICustomerService service;   // nhận từ App.xaml.cs, không tự new
+        private readonly ISessionService session;
         private List<Customer> all = new List<Customer>();
         private bool keepForm;            // đang lọc lại danh sách → đừng mở lại hồ sơ
-        private int historyFor;           // khách đang tải lịch sử (bỏ kết quả cũ nếu đã đổi khách)
+        private int historyVersion;           // khách đang tải lịch sử (bỏ kết quả cũ nếu đã đổi khách)
 
         public ObservableCollection<Customer> Customers { get; } = new ObservableCollection<Customer>();
         public ObservableCollection<CustomerPurchase> RecentPurchases { get; } = new ObservableCollection<CustomerPurchase>();
@@ -84,6 +85,19 @@ namespace CinemaAPP.ViewModels
         {
             get => isLoading;
             private set { if (SetProperty(ref isLoading, value)) OnPropertyChanged(nameof(IsEmpty)); }
+        }
+        private bool isBusy;
+        public bool IsBusy
+        {
+            get => isBusy;
+            private set
+            {
+                if(SetProperty(ref isBusy, value))
+                {
+                    OnPropertyChanged(nameof(SaveText));
+                    CommandManager.InvalidateRequerySuggested();
+                }
+            }
         }
         public bool IsEmpty => !IsLoading && Customers.Count == 0;
         public string EmptyTitle => SearchText.Trim().Length > 0
@@ -178,7 +192,7 @@ namespace CinemaAPP.ViewModels
         public string FormSubtitle => IsCreating
             ? "Khách bắt đầu với 0 điểm, được cộng điểm từ lần mua vé tới."
             : "Điểm và lịch sử mua không đổi khi sửa họ tên, số điện thoại.";
-        public string SaveText => IsCreating ? "Đăng ký" : "Lưu thay đổi";
+        public string SaveText =>isBusy? "Đang lưu...": IsCreating ? "Đăng ký" : "Lưu thay đổi";
 
         private string formName = "";
         public string FormName
@@ -225,7 +239,7 @@ namespace CinemaAPP.ViewModels
         public bool IsMessageError { get => isMessageError; private set => SetProperty(ref isMessageError, value); }
 
         // ================= Xóa (chỉ Quản lý) =================
-        public bool CanDelete => AppSession.IsAdmin;
+        public bool CanDelete => session.IsAdmin;
         public bool IsDeleteLocked => current != null && current.OrderCount > 0;
         public bool CanPressDelete => !IsDeleteLocked;
         public bool ShowLockNote => CanDelete && IsDeleteLocked;
@@ -245,38 +259,45 @@ namespace CinemaAPP.ViewModels
         public ICommand CancelDeleteCommand { get; }
         public ICommand ReloadCommand { get; }
 
-        public CustomerManagementViewModel()
+        public CustomerManagementViewModel(ICustomerService service, ISessionService session)
         {
+            this.service = service ?? throw new ArgumentNullException(nameof(service));
+            this.session = session ?? throw new ArgumentNullException(nameof(session));
             NewCommand = new RelayCommand(_ => StartNew());
             EditCommand = new RelayCommand(_ => StartEdit(), _ => current != null);
-            SaveCommand = new RelayCommand(_ => Save());
+            SaveCommand = new RelayCommand(async _ => await SaveAsync(),_=>!IsBusy);
             CancelFormCommand = new RelayCommand(_ => CancelForm());
             ClosePanelCommand = new RelayCommand(_ => ClosePanel());
             DeleteCommand = new RelayCommand(_ => AskDelete(), _ => CanDelete && current != null && !IsDeleteLocked);
-            ConfirmDeleteCommand = new RelayCommand(_ => ConfirmDelete());
+            ConfirmDeleteCommand = new RelayCommand(async _=> await ConfirmDeleteAsync(), _=> !IsBusy);
             CancelDeleteCommand = new RelayCommand(_ => IsConfirmingDelete = false);
-            ReloadCommand = new RelayCommand(async _ => await LoadAsync(current?.CustomerID));
+            ReloadCommand = new RelayCommand(async _ => await ReloadAsync(), _=> !IsBusy);
 
-            _ = LoadAsync(null);
+            _ = ReloadAsync();
         }
 
         // ================= Tải dữ liệu =================
-        private async Task LoadAsync(int? showId)
+        private async Task<bool> LoadAsync(int? showId)
         {
             IsLoading = true;
             try
             {
-                var data = await Task.Run(() => (service.GetAll(), service.GetMemberRevenue()));
-                all = data.Item1;
-                memberRevenue = data.Item2;
+                Task<List<Customer>> customersTask = Task.Run(() => service.GetAll());
+                Task < (decimal ThisPeriod, decimal LastPeriod)> revenueTask = Task.Run(() => service.GetMemberRevenue());
+                await Task.WhenAll(customersTask, revenueTask);
+                all = customersTask.Result;
+                memberRevenue = revenueTask.Result;
             }
             catch (Exception)
             {
-                all = new List<Customer>();
-                memberRevenue = (0, 0);
                 ShowError(DbError);
+                return false; 
             }
-            IsLoading = false;
+            finally
+            {
+                IsLoading = false;
+            }
+         
 
             UpdateStats();
 
@@ -284,6 +305,7 @@ namespace CinemaAPP.ViewModels
             if (toShow != null) ShowProfile(toShow, keepMessage: true);
             else if (showId != null) ClosePanel();
             ApplyFilter();
+            return true;
         }
 
         private void UpdateStats()
@@ -398,7 +420,7 @@ namespace CinemaAPP.ViewModels
 
         private async void LoadHistory(Customer c)
         {
-            historyFor = c.CustomerID;
+            int version = ++historyVersion;
             RecentPurchases.Clear();
             OnPropertyChanged(nameof(HasHistory));
             if (c.PaidOrders == 0) return;
@@ -412,7 +434,7 @@ namespace CinemaAPP.ViewModels
             {
                 return;   // lịch sử chỉ là phần phụ: lỗi thì để trống, không báo đỏ cả màn
             }
-            if (historyFor != c.CustomerID) return;   // người dùng đã bấm sang khách khác
+            if (historyVersion != version) return;   // người dùng đã bấm sang khách khác
             foreach (CustomerPurchase p in items) RecentPurchases.Add(p);
             OnPropertyChanged(nameof(HasHistory));
         }
@@ -479,8 +501,9 @@ namespace CinemaAPP.ViewModels
             CommandManager.InvalidateRequerySuggested();
         }
 
-        private async void Save()
+        private async Task SaveAsync()
         {
+            if (IsBusy) return;
             NameError = "";
             PhoneError = "";
 
@@ -501,7 +524,7 @@ namespace CinemaAPP.ViewModels
             }
 
             if (HasNameError || HasPhoneError) return;
-
+            IsBusy = true;
             try
             {
                 int id;
@@ -520,11 +543,20 @@ namespace CinemaAPP.ViewModels
                     await Task.Run(() => service.Update(id, name, phone));
                     done = $"Đã cập nhật thông tin {name}.";
                 }
-                await LoadAsync(id);
-                ShowSuccess(done);
+    
+                if(await LoadAsync(id))
+                {
+                    ShowSuccess(done);
+                }
+                else
+                {
+                    ClosePanel();
+                    ShowError(done + " Nhưng chưa tải lại được danh sách");
+                }
             }
             catch (InvalidOperationException ex) { ShowError(ex.Message); }
             catch (Exception) { ShowError(DbError); }
+            finally { IsBusy = false; }
         }
 
         // ================= Xóa =================
@@ -535,19 +567,35 @@ namespace CinemaAPP.ViewModels
             IsConfirmingDelete = true;
         }
 
-        private async void ConfirmDelete()
+        private async Task ConfirmDeleteAsync()
         {
+            if (IsBusy) return;
             Customer? c = current;
             if (c == null || !CanDelete) return;
+            IsBusy = true;
             try
             {
                 await Task.Run(() => service.Delete(c.CustomerID));
                 ClosePanel();
-                await LoadAsync(null);
-                ShowSuccess($"Đã xóa khách hàng {c.FullName}.");
-            }
+                if (await LoadAsync(null)) ShowSuccess($"Đã xóa khách hàng {c.FullName}.");
+                else
+                {
+                    // Đã xóa trong CSDL nhưng chưa tải lại được: bỏ dòng đó khỏi danh sách đang hiện
+                    all.RemoveAll(x => x.CustomerID == c.CustomerID);
+                    ApplyFilter();
+                    ShowError($"Đã xóa khách hàng {c.FullName}. Hãy bấm Tải lại.");
+                }
+            }   
             catch (InvalidOperationException ex) { IsConfirmingDelete = false; ShowError(ex.Message); }
             catch (Exception) { IsConfirmingDelete = false; ShowError(DbError); }
+            finally { IsBusy = false; }
+        }
+        private async Task ReloadAsync()
+        {
+            if(IsBusy)return;
+            IsBusy = true;
+            try { await LoadAsync(current?.CustomerID); }
+            finally {  IsBusy=false;  }
         }
 
         private void ShowError(string text) { IsMessageError = true; Message = text; }

@@ -1,6 +1,7 @@
 ﻿using CinemaAPP.Models;
 using System;
-using System.Collections.Generic;
+
+using System.Collections.ObjectModel;
 using System.Text;
 
 namespace CinemaAPP.Helpers
@@ -9,6 +10,11 @@ namespace CinemaAPP.Helpers
     {
         public static Account? CurrentUser { get; set; }
         public static bool IsAdmin => CurrentUser?.IsAdmin == true;
-        public static void Logout() => CurrentUser = null;
+        public static ObservableCollection<Customer> RecentLookups { get; } = new();
+        public static void Logout()
+        {
+            CurrentUser = null;
+            RecentLookups.Clear();
+        }
     }
 }

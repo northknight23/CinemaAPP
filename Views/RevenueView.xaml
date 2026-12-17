@@ -69,7 +69,7 @@
             </StackPanel>
 
             <!-- Lỗi kết nối / chọn ngày sai -->
-            <Border Style="{StaticResource MgmtBanner}" Margin="0,16,0,0"
+            <Border Style="{StaticResource AnimBanner}" Margin="0,16,0,0"
                     Visibility="{Binding HasMessage, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
             </Border>
@@ -132,7 +132,27 @@
                                 <Border Grid.Row="2" BorderBrush="{StaticResource OnNavyBrush}" BorderThickness="0,1,0,0"/>
                             </Grid>
 
-                            <v:AreaChart Values="{Binding TrendHeights}" Stroke="{StaticResource TealBrush}" IsHitTestVisible="False"/>
+                            <!-- Mỗi lần có số liệu mới (đổi khoảng thời gian / tải lại), vùng biểu đồ mọc lên từ đáy -->
+                            <v:AreaChart Values="{Binding TrendHeights, NotifyOnTargetUpdated=True}" Stroke="{StaticResource TealBrush}"
+                                         IsHitTestVisible="False" RenderTransformOrigin="0.5,1">
+                                <v:AreaChart.RenderTransform>
+                                    <ScaleTransform/>
+                                </v:AreaChart.RenderTransform>
+                                <v:AreaChart.Triggers>
+                                    <EventTrigger RoutedEvent="Binding.TargetUpdated">
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                                 From="0" To="1" Duration="0:0:0.5">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <CubicEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </v:AreaChart.Triggers>
+                            </v:AreaChart>
 
                             <!-- Điểm + nhãn vàng ở mốc cao nhất; rê chuột vào điểm để xem số -->
                             <ItemsControl ItemsSource="{Binding TrendPoints}">
@@ -146,8 +166,10 @@
                                         <Grid>
                                             <!-- Canvas rộng 0 để nhãn không bị cắt khi cột hẹp (xem cả tháng) -->
                                             <Canvas Width="0" Height="22" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                                                    Margin="{Binding TipMargin}"
                                                     Visibility="{Binding IsMax, Converter={StaticResource BoolToVis}}">
+                                                <Canvas.RenderTransform>
+                                                    <TranslateTransform Y="{Binding TipY}"/>
+                                                </Canvas.RenderTransform>
                                                 <Grid Width="90" Height="22" Canvas.Left="-45">
                                                     <Border HorizontalAlignment="Center" Background="{StaticResource GoldBrush}" CornerRadius="6" Padding="8,2">
                                                         <TextBlock Text="{Binding ValueText}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource NavyBrush}"/>
@@ -155,8 +177,10 @@
                                                 </Grid>
                                             </Canvas>
                                             <Ellipse Style="{StaticResource RevTrendDot}" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                                                     Margin="{Binding PointMargin}"
                                                      ToolTipService.InitialShowDelay="0" ToolTipService.ShowDuration="60000">
+                                                <Ellipse.RenderTransform>
+                                                    <TranslateTransform Y="{Binding PointY}"/>
+                                                </Ellipse.RenderTransform>
                                                 <Ellipse.ToolTip>
                                                     <ToolTip Style="{StaticResource NavyTip}">
                                                         <TextBlock Text="{Binding ToolTip}" Foreground="{StaticResource OnNavyBrush}"/>

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
@@ -21,7 +20,7 @@ namespace CinemaAPP.ViewModels
         private static readonly string[] DayLong =
             { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 
-        private readonly RevenueService service = new RevenueService();
+        private readonly IRevenueService service;   // nhận từ App.xaml.cs, không tự new
 
         // ================= Khoảng thời gian =================
         private string preset = "week";   // "today" | "week" | "month" | "custom"
@@ -143,8 +142,9 @@ namespace CinemaAPP.ViewModels
         public ICommand ApplyCustomCommand { get; }
         public ICommand ReloadCommand { get; }
 
-        public RevenueViewModel()
+        public RevenueViewModel(IRevenueService service)
         {
+            this.service = service ?? throw new ArgumentNullException(nameof(service));
             ApplyCustomCommand = new RelayCommand(async _ => await LoadAsync());
             ReloadCommand = new RelayCommand(async _ => await LoadAsync());
             _ = LoadAsync();
@@ -177,12 +177,19 @@ namespace CinemaAPP.ViewModels
             if ((to - from).TotalDays + 1 > MaxCustomDays) { Message = $"Chỉ xem tối đa {MaxCustomDays} ngày một lần."; return null; }
             return (from, to.AddDays(1));
         }
+        private int loadVersion;
 
         private async Task LoadAsync()
         {
+            int version = ++loadVersion;
             Message = "";
             var range = GetRange();
-            if (range == null) { ClearData(); return; }
+            if (range == null) {
+                IsLoading = false;
+                ClearData();
+                return; 
+            }
+
             (DateTime from, DateTime to) = range.Value;
             bool byHour = (to - from).TotalDays <= 1;
             DateTime last = to.AddDays(-1);
@@ -195,23 +202,27 @@ namespace CinemaAPP.ViewModels
             IsLoading = true;
             try
             {
-                // 6 truy vấn chạy ở luồng nền để cửa sổ không bị đơ
-                var r = await Task.Run(() => (
-                    summary: service.GetSummary(from, to),
-                    points: service.GetByTime(from, to, byHour),
-                    movies: service.GetTopMovies(from, to, 5),
-                    staff: service.GetByStaff(from, to),
-                    heat: service.GetHeatmap(from, to),
-                    formats: service.GetByFormat(from, to)));
-
-                Fill(from, to, byHour, r.summary, r.points, r.movies, r.staff, r.heat, r.formats);
+                // 6 truy vấn chạy ở luồng nền để cửa sổ không bị đơ chay song song  6 luong rieng biet
+                Task<RevenueSummary> summaryRevenue = Task.Run(() => service.GetSummary(from, to));
+                Task<List<RevenuePoint>> pointRevenue = Task.Run(() => service.GetByTime(from, to, byHour));
+                Task<List<MovieRevenue>> movieRevenue = Task.Run(() => service.GetTopMovies(from, to, 5));
+                Task<List<StaffRevenue>> staffRevenue = Task.Run(() => service.GetByStaff(from, to));
+                Task<List<HeatCell>> heatTask = Task.Run(() => service.GetHeatmap(from, to));
+                Task<List<FormatRevenue>> formatsTask = Task.Run(() => service.GetByFormat(from, to));
+                await Task.WhenAll(summaryRevenue, pointRevenue, movieRevenue, staffRevenue, heatTask, formatsTask);
+                if (version != loadVersion) return;
+                Fill(from, to, byHour, summaryRevenue.Result, pointRevenue.Result, movieRevenue.Result, staffRevenue.Result, heatTask.Result, formatsTask.Result);
             }
             catch (Exception)
             {
+                if (version != loadVersion) return;
                 ClearData();
                 Message = "Không kết nối được cơ sở dữ liệu. Kiểm tra SQL Server rồi bấm Tải lại.";
             }
-            IsLoading = false;
+            finally
+            {
+                if (version == loadVersion) IsLoading = false;
+            }
         }
 
         private void Fill(DateTime from, DateTime to, bool byHour, RevenueSummary s, List<RevenuePoint> points,
@@ -359,8 +370,8 @@ namespace CinemaAPP.ViewModels
                     Label = b.label,
                     ToolTip = b.tip,
                     ValueText = Million(b.amount),
-                    PointMargin = new Thickness(0, 0, 0, h - 6),     // chấm 12×12, tâm nằm trên đường
-                    TipMargin = new Thickness(0, 0, 0, h + 10),
+                    PointY = -(h - 6),     // chấm 12×12, tâm nằm trên đường
+                    TipY = -(h + 10),
                     IsMax = max > 0 && b.amount == max
                 });
             }
