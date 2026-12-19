@@ -27,9 +27,10 @@ namespace CinemaAPP.Services
                          (SELECT COUNT(*) FROM TICKET t WHERE t.ShowtimeID=s.ShowtimeID AND t.TicketStatus=N'Active')
                   FROM SHOWTIME s JOIN MOVIE m ON m.MovieID=s.MovieID JOIN ROOM r ON r.RoomID=s.RoomID
                   WHERE s.StartTime>=CAST(SYSDATETIME() AS DATE)
-                    AND s.StartTime<DATEADD(DAY,1,CAST(SYSDATETIME() AS DATE))
+                    AND s.StartTime<DATEADD(DAY,@SaleDays,CAST(SYSDATETIME() AS DATE))
                     AND ISNULL(m.MovieStatus,N'')<>N'Ngừng chiếu'
                   ORDER BY m.Title,s.StartTime", conn);
+            cmd.Parameters.Add("@SaleDays", SqlDbType.Int).Value = ShowtimeService.SaleOpenDays;
             using var reader = cmd.ExecuteReader();
             var showtimes = new List<Showtime>();
             while (reader.Read())
@@ -141,11 +142,15 @@ namespace CinemaAPP.Services
                 {
                     if (!reader.Read()) throw new InvalidOperationException("Suất chiếu không còn tồn tại. Hãy tải lại danh sách.");
                     now = reader.GetDateTime(9);
-                    if (reader.GetDateTime(1) <= now || (!reader.IsDBNull(10) && reader.GetString(10) == "Ngừng chiếu"))
+                    DateTime showStart = reader.GetDateTime(1);
+                    DateTime saleEnd = now.Date.AddDays(ShowtimeService.SaleOpenDays);
+                    if (showStart <= now || (!reader.IsDBNull(10) && reader.GetString(10) == "Ngừng chiếu"))
                         throw new InvalidOperationException("Suất đã bắt đầu hoặc phim ngừng chiếu, không thể bán vé.");
+                    if (showStart < now.Date || showStart >= saleEnd)
+                        throw new InvalidOperationException("Suất chiếu đã chuyển sang ngày khác hoặc ngoài phạm vi mở bán hôm nay. Hãy tải lại danh sách.");
                     show = new Showtime
                     {
-                        ShowtimeID = showtimeId, RoomID = reader.GetInt32(0), StartTime = reader.GetDateTime(1),
+                        ShowtimeID = showtimeId, RoomID = reader.GetInt32(0), StartTime = showStart,
                         BasePrice = reader.GetDecimal(2), ShowFormat = reader.IsDBNull(3) ? "" : reader.GetString(3),
                         AudioType = reader.IsDBNull(4) ? "" : reader.GetString(4), Title = reader.GetString(5),
                         DurationMin = reader.GetInt32(6), AgeRating = reader.IsDBNull(7) ? "" : reader.GetString(7),

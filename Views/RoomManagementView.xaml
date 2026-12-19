@@ -528,7 +528,7 @@
                         <!-- Màn hình chiếu + Ma trận ghế co giãn đồng nhất với màn Bán vé nhân viên -->
                         <Viewbox Grid.Row="2" Stretch="Uniform" Margin="0,4,0,6">
                             <StackPanel>
-                                <!-- Màn hình chiếu cong phát sáng (giống hệt SeatMapDemoView) -->
+                                <!-- Màn hình chiếu cong phát sáng (giống hệt SeatMapView) -->
                                 <Grid Width="560" Height="78" Margin="0,0,0,4">
                                     <Path Stretch="Fill" VerticalAlignment="Top" Height="72" Margin="14,8,14,0"
                                           Data="M 6,0 Q 50,-8 94,0 L 100,60 L 0,60 Z" Fill="{DynamicResource PosScreenGlow}">

@@ -9,7 +9,7 @@ namespace CinemaAPP.Services
     public class ShowtimeService
     {
         public const int CleaningMinutes = 15;   // dọn phòng giữa 2 suất
-        public const int SaleOpenDays = 3;       // mở bán vé cho suất trong 3 ngày: hôm nay, mai, kia
+        public const int SaleOpenDays = 1;       // mở bán vé tại quầy cho suất trong ngày hôm nay (thống nhất với POS)
 
         private const string SelectSql =
             @"SELECT s.ShowtimeID, s.MovieID, s.RoomID, s.StartTime, s.ShowFormat, s.AudioType, s.BasePrice,

@@ -149,9 +149,9 @@ Cần sửa `CreateBooking` của 8.4:
 ## 5. Tổ chức code (hiện tại)
 
 ```
-Views/SeatMapDemoView.xaml(.cs)      Màn bán vé tại quầy (3 cột), tự tạo SeatMapDemoViewModel
+Views/SeatMapView.xaml(.cs)      Màn bán vé tại quầy (3 cột), tự tạo SeatMapViewModel
 Resources/Styles.xaml                Bảng màu chung và hiệu ứng ánh sáng màn chiếu
-ViewModels/SeatMapDemoViewModel.cs   Toàn bộ trạng thái + lệnh của màn (suất, ghế, đơn, khách, thanh toán)
+ViewModels/SeatMapViewModel.cs   Toàn bộ trạng thái + lệnh của màn (suất, ghế, đơn, khách, thanh toán)
 ViewModels/MovieShowtimes.cs         Một phim + các suất của phim trong ngày
 ViewModels/ShowtimeOption.cs         Một suất chiếu (giờ, phòng, ghế còn trống, ghế đã bán)
 ViewModels/SeatRowItem.cs, SeatItem.cs   Một hàng ghế, một ô ghế
@@ -160,9 +160,9 @@ ViewModels/OrderLine.cs              Một dòng trong đơn + enum PaymentMetho
 
 Sẽ thêm ở tuần 3: `Services/BookingService.cs` (`GetTodayShowtimes`, `GetSeats`, `CreateBooking`),
 `Services/CustomerService.cs` (`FindByPhone`), dùng chung `Services/ShowtimeService.cs` (`HasOverlap`, `GetSoldSeatIds`) với màn Quản lý suất chiếu.
-Khi ghép CSDL có thể đổi tên `SeatMapDemoViewModel` / `SeatMapDemoView` thành `SellTicketViewModel` / `SellTicketView`.
+Khi ghép CSDL có thể đổi tên `SeatMapViewModel` / `SeatMapView` thành `SellTicketViewModel` / `SellTicketView`.
 
-B đã nối menu **"Bán vé"** trong `MainViewModel` bằng `new SeatMapDemoView()`; màn tự tạo ViewModel nên không cần gán thêm.
+B đã nối menu **"Bán vé"** trong `MainViewModel` bằng `new SeatMapView()`; màn tự tạo ViewModel nên không cần gán thêm.
 
 ## 6. Kịch bản demo
 
