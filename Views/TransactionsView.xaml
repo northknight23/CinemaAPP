@@ -8,7 +8,7 @@
              mc:Ignorable="d" d:DesignWidth="1086" d:DesignHeight="640"
              Language="vi-VN">
     <!-- Màn GIAO DỊCH & ĐỐI SOÁT (chỉ Quản trị viên). Hai tab: Lịch sử giao dịch | Đối soát cuối ca.
-         Màn tự tạo ViewModel giống SeatMapDemoView, MainWindow chỉ cần new TransactionsView(). -->
+         Màn nhận ViewModel qua DataTemplate giống SeatMapView. -->
     <!-- ViewModel được gán qua DataTemplate trong MainWindow -->
 
     <UserControl.Resources>
@@ -24,35 +24,34 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- ===== Tab + bộ lọc ===== -->
-        <DockPanel>
-            <Border DockPanel.Dock="Left" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                    BorderThickness="1" CornerRadius="10" Padding="4" Height="42">
+        <!-- ===== Tab + bộ lọc (tự xuống dòng khi thu nhỏ cửa sổ để không che bộ lọc ngày) ===== -->
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,-6">
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1" CornerRadius="10" Padding="4" Height="42" Margin="0,0,12,6">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton Content="Lịch sử giao dịch" Style="{StaticResource TabButton}" IsChecked="{Binding IsListTab}"/>
                     <RadioButton Content="Đối soát cuối ca" Style="{StaticResource TabButton}" IsChecked="{Binding IsReconTab}"/>
                 </StackPanel>
             </Border>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <ComboBox Style="{StaticResource FilterCombo}" Width="180" ItemsSource="{Binding DateOptions}"
-                          DisplayMemberPath="Text" SelectedItem="{Binding SelectedDate}"/>
-                <ComboBox Style="{StaticResource FilterCombo}" Width="160" ItemsSource="{Binding StaffOptions}"
-                          SelectedItem="{Binding SelectedStaffFilter}"/>
-                <ComboBox Style="{StaticResource FilterCombo}" Width="150" ItemsSource="{Binding MethodOptions}"
-                          SelectedItem="{Binding SelectedMethod}" Visibility="{Binding IsListTab, Converter={StaticResource BoolToVis}}"/>
-                <TextBox Style="{StaticResource InputBox}" Width="190" Height="36" Margin="8,0,0,0" Tag="⌕  Mã đơn, SĐT hoặc tên khách"
-                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                         Visibility="{Binding IsListTab, Converter={StaticResource BoolToVis}}"/>
-                <Button Style="{StaticResource OutlineButton}" Width="36" Height="36" Margin="8,0,0,0"
-                     ToolTip="Tải lại" Command="{Binding ReloadCommand}">
-                    <Path Data="{StaticResource IcRefresh}" Stroke="{DynamicResource TextBrush}"
-                    Width="16" Height="16" Stretch="None" StrokeThickness="1.33"
-                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Button>
-            </StackPanel>
-        </DockPanel>
+            <ComboBox Style="{StaticResource FilterCombo}" Width="175" Height="36" Margin="0,3,8,6"
+                      ItemsSource="{Binding DateOptions}" DisplayMemberPath="Text" SelectedItem="{Binding SelectedDate}"/>
+            <ComboBox Style="{StaticResource FilterCombo}" Width="165" Height="36" Margin="0,3,8,6"
+                      ItemsSource="{Binding StaffOptions}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedStaffFilter}"/>
+            <ComboBox Style="{StaticResource FilterCombo}" Width="145" Height="36" Margin="0,3,8,6"
+                      ItemsSource="{Binding MethodOptions}" SelectedItem="{Binding SelectedMethod}"
+                      Visibility="{Binding IsListTab, Converter={StaticResource BoolToVis}}"/>
+            <TextBox Style="{StaticResource InputBox}" Width="185" Height="36" Margin="0,3,8,6" Tag="⌕  Mã đơn, SĐT hoặc tên khách"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding IsListTab, Converter={StaticResource BoolToVis}}"/>
+            <Button Style="{StaticResource OutlineButton}" Width="36" Height="36" Margin="0,3,0,6"
+                    ToolTip="Tải lại" Command="{Binding ReloadCommand}">
+                <Path Data="{StaticResource IcRefresh}" Stroke="{DynamicResource TextBrush}"
+                      Width="16" Height="16" Stretch="None" StrokeThickness="1.33"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Button>
+        </WrapPanel>
 
         <!-- ===== 4 ô số ===== -->
         <UniformGrid Grid.Row="1" Rows="1" Margin="0,8,0,8">
@@ -88,9 +87,11 @@
                         <Path Data="{StaticResource IcWallet}" Stroke="{DynamicResource InfoBrush}" StrokeThickness="1.4"
               Width="16" Height="16" Stretch="Uniform" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                     </Border>
-                    <StackPanel>
+                    <StackPanel Margin="0,0,6,0">
                         <TextBlock Text="Thực thu" Style="{StaticResource Muted}"/>
-                        <TextBlock Text="{Binding RevenueText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource SuccessBrush}"/>
+                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                            <TextBlock Text="{Binding RevenueText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource SuccessBrush}"/>
+                        </Viewbox>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -145,18 +146,19 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="330"/>
+                <ColumnDefinition Width="310" MinWidth="260" MaxWidth="340"/>
             </Grid.ColumnDefinitions>
 
             <Border Style="{StaticResource Card}" Padding="0">
-                <DockPanel>
-                    <Border DockPanel.Dock="Top" Padding="19,10" Background="{DynamicResource SubtleBrush}" CornerRadius="12,12,0,0"
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <DockPanel MinWidth="680" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+                    <Border DockPanel.Dock="Top" Padding="15,10,30,10" Background="{DynamicResource SubtleBrush}" CornerRadius="12,12,0,0"
                             BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,0,1">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="56"/><ColumnDefinition Width="44"/><ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="30"/><ColumnDefinition Width="104"/><ColumnDefinition Width="96"/>
-                                <ColumnDefinition Width="78"/><ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="56"/><ColumnDefinition Width="44"/><ColumnDefinition Width="*" MinWidth="130"/>
+                                <ColumnDefinition Width="30"/><ColumnDefinition Width="96"/><ColumnDefinition Width="92"/>
+                                <ColumnDefinition Width="78"/><ColumnDefinition Width="94"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="MÃ ĐƠN" Style="{StaticResource Head}"/>
                             <TextBlock Grid.Column="1" Text="GIỜ" Style="{StaticResource Head}"/>
@@ -164,7 +166,7 @@
                             <TextBlock Grid.Column="3" Text="VÉ" Style="{StaticResource Head}"/>
                             <TextBlock Grid.Column="4" Text="NHÂN VIÊN" Style="{StaticResource Head}"/>
                             <TextBlock Grid.Column="5" Text="THANH TOÁN" Style="{StaticResource Head}"/>
-                            <TextBlock Grid.Column="6" Text="TỔNG TIỀN" Style="{StaticResource Head}" HorizontalAlignment="Right" Margin="0,0,14,0"/>
+                            <TextBlock Grid.Column="6" Text="TỔNG TIỀN" Style="{StaticResource Head}" HorizontalAlignment="Right" Margin="0,0,12,0"/>
                             <TextBlock Grid.Column="7" Text="TRẠNG THÁI" Style="{StaticResource Head}"/>
                         </Grid>
                     </Border>
@@ -173,16 +175,16 @@
                                  SelectedItem="{Binding SelectedSale}">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource RowItem}">
-                                    <Setter Property="Padding" Value="8,5"/>
+                                    <Setter Property="Padding" Value="6,5"/>
                                 </Style>
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="56"/><ColumnDefinition Width="44"/><ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="30"/><ColumnDefinition Width="104"/><ColumnDefinition Width="96"/>
-                                            <ColumnDefinition Width="78"/><ColumnDefinition Width="96"/>
+                                            <ColumnDefinition Width="56"/><ColumnDefinition Width="44"/><ColumnDefinition Width="*" MinWidth="130"/>
+                                            <ColumnDefinition Width="30"/><ColumnDefinition Width="96"/><ColumnDefinition Width="92"/>
+                                            <ColumnDefinition Width="78"/><ColumnDefinition Width="94"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding Code}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
                                         <TextBlock Grid.Column="1" Text="{Binding TimeText}" Style="{StaticResource Cell}"/>
@@ -193,7 +195,7 @@
                                         <TextBlock Grid.Column="3" Text="{Binding TicketCount}" Style="{StaticResource Cell}"/>
                                         <TextBlock Grid.Column="4" Text="{Binding StaffName}" Style="{StaticResource Cell}"/>
                                         <ContentPresenter Grid.Column="5" Content="{Binding}" ContentTemplate="{StaticResource MethodChip}"/>
-                                        <TextBlock Grid.Column="6" Text="{Binding Total, StringFormat=N0}" HorizontalAlignment="Right" Margin="0,0,14,0" FontWeight="SemiBold">
+                                        <TextBlock Grid.Column="6" Text="{Binding Total, StringFormat=N0}" HorizontalAlignment="Right" Margin="0,0,12,0" FontWeight="SemiBold">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
                                                     <Style.Triggers>
@@ -215,6 +217,7 @@
                                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
                     </Grid>
                 </DockPanel>
+                </ScrollViewer>
             </Border>
 
             <!-- Chi tiết đơn + hủy đơn -->
@@ -407,19 +410,20 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="330"/>
+                <ColumnDefinition Width="310" MinWidth="260" MaxWidth="340"/>
             </Grid.ColumnDefinitions>
 
             <Border Style="{StaticResource Card}" Padding="0">
-                <DockPanel>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <DockPanel MinWidth="704" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Margin="16,14,16,10">
                         <Run Text="Doanh thu theo nhân viên ·"/> <Run Text="{Binding SelectedDate.Text, Mode=OneWay}"/>
                     </TextBlock>
-                    <Border DockPanel.Dock="Top" Padding="24,8" Background="{DynamicResource SubtleBrush}"
+                    <Border DockPanel.Dock="Top" Padding="24,8,30,8" Background="{DynamicResource SubtleBrush}"
                             BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/><ColumnDefinition Width="34"/><ColumnDefinition Width="34"/>
+                                <ColumnDefinition Width="*" MinWidth="150"/><ColumnDefinition Width="34"/><ColumnDefinition Width="34"/>
                                 <ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="70"/>
                                 <ColumnDefinition Width="88"/><ColumnDefinition Width="98"/>
                             </Grid.ColumnDefinitions>
@@ -435,10 +439,10 @@
                     </Border>
 
                     <!-- Dòng tổng -->
-                    <Border DockPanel.Dock="Bottom" Padding="24,12" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0">
+                    <Border DockPanel.Dock="Bottom" Padding="24,12,30,12" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/><ColumnDefinition Width="34"/><ColumnDefinition Width="34"/>
+                                <ColumnDefinition Width="*" MinWidth="150"/><ColumnDefinition Width="34"/><ColumnDefinition Width="34"/>
                                 <ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="70"/>
                                 <ColumnDefinition Width="88"/><ColumnDefinition Width="98"/>
                             </Grid.ColumnDefinitions>
@@ -507,20 +511,24 @@
                             <DataTemplate>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/><ColumnDefinition Width="34"/><ColumnDefinition Width="34"/>
+                                        <ColumnDefinition Width="*" MinWidth="150"/><ColumnDefinition Width="34"/><ColumnDefinition Width="34"/>
                                         <ColumnDefinition Width="80"/><ColumnDefinition Width="80"/><ColumnDefinition Width="70"/>
                                         <ColumnDefinition Width="88"/><ColumnDefinition Width="98"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Orientation="Horizontal">
+                                    <Grid Margin="0,0,8,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
                                         <Border Width="30" Height="30" CornerRadius="15" Background="{DynamicResource InfoBgBrush}" Margin="0,0,10,0">
                                             <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource InfoBrush}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
-                                        <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding SubText}" Style="{StaticResource Muted}" FontSize="11"/>
+                                            <TextBlock Text="{Binding SubText}" Style="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
-                                    </StackPanel>
+                                    </Grid>
                                     <TextBlock Grid.Column="1" Text="{Binding Orders}" Style="{StaticResource Cell}"/>
                                     <TextBlock Grid.Column="2" Text="{Binding Tickets}" Style="{StaticResource Cell}"/>
                                     <TextBlock Grid.Column="3" Text="{Binding CashText}" Style="{StaticResource Cell}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
@@ -564,6 +572,7 @@
                     </TextBlock>
                     </Grid>
                 </DockPanel>
+                </ScrollViewer>
             </Border>
 
             <!-- Bàn giao tiền mặt của nhân viên đang chọn -->

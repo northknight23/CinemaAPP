@@ -7,43 +7,53 @@ using CinemaAPP.ViewModels;
 
 namespace CinemaAPP.Views
 {
-    public partial class SeatMapDemoView : UserControl
+    public partial class SeatMapView : UserControl
     {
-        public SeatMapDemoView()
+        public SeatMapView()
         {
             InitializeComponent();
 
             // ViewModel kiểm tra đơn xong thì nhờ View mở hộp thoại in
             DataContextChanged += (_, e) =>
             {
-                if (e.OldValue is SeatMapDemoViewModel oldVm)
+                if (e.OldValue is SeatMapViewModel oldVm)
                     oldVm.PrintRequested -= OnPrintRequested;
-                if (e.NewValue is SeatMapDemoViewModel newVm)
+                if (e.NewValue is SeatMapViewModel newVm)
                     newVm.PrintRequested += OnPrintRequested;
             };
 
-            if (DataContext is SeatMapDemoViewModel initialVm)
+            if (DataContext is SeatMapViewModel initialVm)
                 initialVm.PrintRequested += OnPrintRequested;
 
-            Loaded += (_, _) => (DataContext as SeatMapDemoViewModel)?.Activate();
-            Unloaded += (_, _) => (DataContext as SeatMapDemoViewModel)?.Deactivate();
+            Loaded += (_, _) => (DataContext as SeatMapViewModel)?.Activate();
+            Unloaded += (_, _) => (DataContext as SeatMapViewModel)?.Deactivate();
         }
 
-        private void OnPrintRequested(object? sender, PrintableTicket ticket)
+        private bool isPrinting;
+
+        private async void OnPrintRequested(object? sender, PrintableTicket ticket)
         {
-            if (sender is SeatMapDemoViewModel vm)
-                PrintTicket(vm, ticket);
+            if (isPrinting || sender is not SeatMapViewModel vm) return;
+            isPrinting = true;
+            try
+            {
+                await PrintTicketAsync(vm, ticket);
+            }
+            finally
+            {
+                isPrinting = false;
+            }
         }
 
-        // Chỉ lo phần giao diện in: hộp thoại máy in, khổ giấy, dựng trang
-        private void PrintTicket(SeatMapDemoViewModel vm, PrintableTicket ticket)
+        // Chỉ lo phần giao diện in: hộp thoại máy in, khổ giấy, dựng trang; kiểm tra đơn ở luồng nền để không đơ UI.
+        private async Task PrintTicketAsync(SeatMapViewModel vm, PrintableTicket ticket)
         {
             try
             {
                 var dialog = new PrintDialog();
                 if (dialog.ShowDialog() != true) return;
-                // Phòng trường hợp đơn bị hủy ngay trong lúc nhân viên đang chọn máy in
-                if (!vm.IsStillPaid(ticket)) return;
+                // Phòng trường hợp đơn bị hủy ngay trong lúc nhân viên đang chọn máy in (chạy nền, không chặn UI)
+                if (!await vm.IsStillPaidAsync(ticket)) return;
 
                 var capabilities = dialog.PrintQueue.GetPrintCapabilities(dialog.PrintTicket);
                 var area = capabilities.PageImageableArea;
@@ -59,6 +69,7 @@ namespace CinemaAPP.Views
             catch (Exception ex) when (ex is PrintSystemException
                 or System.Windows.Xps.XpsException or InvalidOperationException)
             {
+                vm.ReportPrintError();
                 MessageBox.Show(Window.GetWindow(this), "Không gửi được vé đến máy in. Hãy kiểm tra máy in và thử lại.",
                     "In vé", MessageBoxButton.OK, MessageBoxImage.Warning);
             }

@@ -31,5 +31,5 @@
 ## Phần chưa tích hợp
 
 - Thu tiền mặt/chuyển khoản/thẻ vẫn do nhân viên xác nhận; chưa có kết nối ngân hàng hoặc máy POS, không còn QR giả.
-- Tên SeatMapDemoView được giữ để không phá điều hướng của B; dữ liệu bán vé không còn demo.
+- Đã đổi tên `SeatMapDemoView` / `SeatMapDemoViewModel` thành `SeatMapView` / `SeatMapViewModel` cho bản chính thức.
 - Tài liệu HuongDan_Code_Phan_C_CinemaAPP.md ngoài repo là snapshot commit c5316b7, không còn mô tả đầy đủ phiên bản SQL mới.

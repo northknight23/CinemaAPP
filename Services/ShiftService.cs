@@ -7,7 +7,7 @@ namespace CinemaAPP.Services
     
 
     // Đọc / ghi báo cáo chốt ca của nhân viên và xác nhận bàn giao của Quản trị viên trên bảng SHIFT_HANDOVER.
-    public class ShiftService
+    public class ShiftService : IShiftService
     {
         private const string SelectSql =
     @"SELECT sh.ShiftHandoverID, sh.ShiftDate, sh.AccountID,
@@ -60,7 +60,7 @@ namespace CinemaAPP.Services
             return reader.Read() ? Read(reader) : null;
         }
 
-        public void SubmitShiftReport(DateTime day, int staffAccountId, decimal countedCash, string note)
+        public decimal SubmitShiftReport(DateTime day, int staffAccountId, decimal countedCash, string note)
         {
             if (countedCash < 0)
                 throw new InvalidOperationException("Số tiền mặt đếm thực tế không hợp lệ.");
@@ -74,12 +74,15 @@ namespace CinemaAPP.Services
 
             
             using (var accountCmd = new SqlCommand(
-                "SELECT 1 FROM ACCOUNT WHERE AccountID = @ID AND AccountRole = N'Staff' AND IsActive = 1", conn, tx))
+                "SELECT CAST(SYSDATETIME() AS DATE) FROM ACCOUNT WHERE AccountID = @ID AND AccountRole = N'Staff' AND IsActive = 1", conn, tx))
             {
                 accountCmd.Parameters.Add("@ID", SqlDbType.Int).Value = staffAccountId;
 
-                if (accountCmd.ExecuteScalar() == null)
+                object? serverDateObj = accountCmd.ExecuteScalar();
+                if (serverDateObj is not DateTime serverToday)
                     throw new InvalidOperationException("Cần đăng nhập tài khoản nhân viên đang hoạt động để nộp chốt ca.");
+                if (shiftDate != serverToday.Date)
+                    throw new InvalidOperationException("Chỉ được nộp báo cáo chốt ca cho ngày hôm nay.");
             }
 
             using (var checkCmd = new SqlCommand(
@@ -110,10 +113,12 @@ namespace CinemaAPP.Services
                 insertCmd.ExecuteNonQuery();
             }
 
+            decimal systemCash = QuerySystemCash(conn, tx, shiftDate, staffAccountId);
             tx.Commit();
+            return systemCash;
         }
 
-        public void ConfirmHandover(DateTime day, string staffUsername, int adminAccountId, decimal countedCash, string note)
+        public decimal ConfirmHandover(DateTime day, string staffUsername, int adminAccountId, decimal countedCash, string note)
         {
             if (countedCash < 0)
                 throw new InvalidOperationException("Số tiền mặt xác nhận không hợp lệ.");
@@ -126,11 +131,14 @@ namespace CinemaAPP.Services
             using var tx = conn.BeginTransaction(IsolationLevel.Serializable);
 
             using (var adminCmd = new SqlCommand(
-                "SELECT 1 FROM ACCOUNT WHERE AccountID = @ID AND AccountRole = N'Admin' AND IsActive = 1", conn, tx))
+                "SELECT CAST(SYSDATETIME() AS DATE) FROM ACCOUNT WHERE AccountID = @ID AND AccountRole = N'Admin' AND IsActive = 1", conn, tx))
             {
                 adminCmd.Parameters.Add("@ID", SqlDbType.Int).Value = adminAccountId;
-                if (adminCmd.ExecuteScalar() == null)
+                object? serverDateObj = adminCmd.ExecuteScalar();
+                if (serverDateObj is not DateTime serverToday)
                     throw new InvalidOperationException("Chỉ tài khoản Quản trị viên đang hoạt động mới được xác nhận bàn giao.");
+                if (shiftDate > serverToday.Date)
+                    throw new InvalidOperationException("Không thể xác nhận bàn giao cho ngày tương lai.");
             }
 
             int staffAccountId;
@@ -174,8 +182,27 @@ namespace CinemaAPP.Services
                 saveCmd.ExecuteNonQuery();
             }
 
+            decimal systemCash = QuerySystemCash(conn, tx, shiftDate, staffAccountId);
             tx.Commit();
-      
+            return systemCash;
+        }
+
+        // Tính tổng tiền mặt thực thu mới nhất của nhân viên trong ngày ngay trong cùng transaction Serializable.
+        private static decimal QuerySystemCash(SqlConnection conn, SqlTransaction tx, DateTime shiftDate, int staffAccountId)
+        {
+            using var cmd = new SqlCommand(
+                @"SELECT ISNULL(SUM(TotalAmount), 0)
+                  FROM BOOKING WITH (HOLDLOCK)
+                  WHERE AccountID = @Staff
+                    AND CreatedAt >= @From AND CreatedAt < @To
+                    AND BookingStatus = @Paid
+                    AND PaymentMethod = @Cash", conn, tx);
+            cmd.Parameters.Add("@Staff", SqlDbType.Int).Value = staffAccountId;
+            cmd.Parameters.Add("@From", SqlDbType.DateTime2).Value = shiftDate;
+            cmd.Parameters.Add("@To", SqlDbType.DateTime2).Value = shiftDate.AddDays(1);
+            cmd.Parameters.Add("@Paid", SqlDbType.NVarChar, 20).Value = BookingStatus.Paid.ToString();
+            cmd.Parameters.Add("@Cash", SqlDbType.NVarChar, 20).Value = PaymentMethod.Cash.ToString();
+            return Convert.ToDecimal(cmd.ExecuteScalar());
         }
 
     }

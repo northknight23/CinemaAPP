@@ -8,7 +8,7 @@ namespace CinemaAPP.Services
 {
     public record SeatQuote(int SeatID, decimal Price);
 
-    public class BookingService
+    public class BookingService : IBookingService
     {
         private readonly IDataChangeNotifier notifier;
 
@@ -27,9 +27,10 @@ namespace CinemaAPP.Services
                          (SELECT COUNT(*) FROM TICKET t WHERE t.ShowtimeID=s.ShowtimeID AND t.TicketStatus=N'Active')
                   FROM SHOWTIME s JOIN MOVIE m ON m.MovieID=s.MovieID JOIN ROOM r ON r.RoomID=s.RoomID
                   WHERE s.StartTime>=CAST(SYSDATETIME() AS DATE)
-                    AND s.StartTime<DATEADD(DAY,1,CAST(SYSDATETIME() AS DATE))
+                    AND s.StartTime<DATEADD(DAY,@SaleDays,CAST(SYSDATETIME() AS DATE))
                     AND ISNULL(m.MovieStatus,N'')<>N'Ngừng chiếu'
                   ORDER BY m.Title,s.StartTime", conn);
+            cmd.Parameters.Add("@SaleDays", SqlDbType.Int).Value = ShowtimeRules.SaleOpenDays;
             using var reader = cmd.ExecuteReader();
             var showtimes = new List<Showtime>();
             while (reader.Read())
@@ -110,8 +111,11 @@ namespace CinemaAPP.Services
         // Kiểm tra booking còn hợp lệ (BookingStatus = Paid) trước khi in vé.
 
         public Booking CreateBooking(int accountId, int showtimeId, int? customerId,
-            PaymentMethod method, decimal cashGiven, int pointsUsed, IReadOnlyList<SeatQuote> requestedSeats)
+            PaymentMethod method, decimal cashGiven, int pointsUsed, IReadOnlyList<SeatQuote> requestedSeats,
+            int expectedMovieId, DateTime expectedShowStart, string expectedShowFormat, string expectedAudioType)
         {
+            if (expectedMovieId <= 0 || expectedShowStart == default || expectedShowFormat is null || expectedAudioType is null)
+                throw new InvalidOperationException("Thiếu thông tin phim, giờ chiếu, định dạng hoặc âm thanh đã xác nhận với khách. Hãy tải lại danh sách suất chiếu.");
             if (!Enum.IsDefined(method) || pointsUsed < 0 || requestedSeats.Count == 0
                 || requestedSeats.Select(s => s.SeatID).Distinct().Count() != requestedSeats.Count)
                 throw new InvalidOperationException("Danh sách ghế hoặc thông tin thanh toán không hợp lệ.");
@@ -129,10 +133,10 @@ namespace CinemaAPP.Services
                     username = reader.GetString(0); fullName = reader.GetString(1);
                 }
 
-                // Khóa suất trong lúc tạo đơn: lịch không được đổi khi đang xác nhận giá và ghế.
+                // Khóa suất trong lúc tạo đơn: lịch và phim không được đổi khi đang xác nhận giá và ghế.
                 using var showCmd = new SqlCommand(
                     @"SELECT s.RoomID,s.StartTime,s.BasePrice,s.ShowFormat,s.AudioType,m.Title,m.DurationMin,
-                             m.Agerating,r.RoomName,SYSDATETIME(),m.MovieStatus
+                             m.Agerating,r.RoomName,SYSDATETIME(),m.MovieStatus,s.MovieID
                       FROM SHOWTIME s WITH (UPDLOCK,HOLDLOCK) JOIN MOVIE m ON m.MovieID=s.MovieID
                       JOIN ROOM r ON r.RoomID=s.RoomID WHERE s.ShowtimeID=@ID", conn, tx);
                 showCmd.Parameters.Add("@ID", SqlDbType.Int).Value = showtimeId;
@@ -141,13 +145,27 @@ namespace CinemaAPP.Services
                 {
                     if (!reader.Read()) throw new InvalidOperationException("Suất chiếu không còn tồn tại. Hãy tải lại danh sách.");
                     now = reader.GetDateTime(9);
-                    if (reader.GetDateTime(1) <= now || (!reader.IsDBNull(10) && reader.GetString(10) == "Ngừng chiếu"))
+                    DateTime showStart = reader.GetDateTime(1);
+                    DateTime saleEnd = now.Date.AddDays(ShowtimeRules.SaleOpenDays);
+                    int actualMovieId = reader.GetInt32(11);
+                    if (showStart <= now || (!reader.IsDBNull(10) && reader.GetString(10) == "Ngừng chiếu"))
                         throw new InvalidOperationException("Suất đã bắt đầu hoặc phim ngừng chiếu, không thể bán vé.");
+                    if (showStart < now.Date || showStart >= saleEnd)
+                        throw new InvalidOperationException("Suất chiếu đã chuyển sang ngày khác hoặc ngoài phạm vi mở bán hôm nay. Hãy tải lại danh sách.");
+                    string actualFormat = reader.IsDBNull(3) ? "" : reader.GetString(3);
+                    string actualAudio = reader.IsDBNull(4) ? "" : reader.GetString(4);
+                    if (actualMovieId != expectedMovieId)
+                        throw new InvalidOperationException("Suất chiếu vừa được đổi sang phim khác. Hãy tải lại danh sách và xác nhận lại với khách.");
+                    if (showStart != expectedShowStart)
+                        throw new InvalidOperationException("Giờ chiếu của suất vừa thay đổi. Hãy tải lại danh sách và xác nhận lại với khách.");
+                    if (!string.Equals(actualFormat.Trim(), expectedShowFormat.Trim(), StringComparison.OrdinalIgnoreCase)
+                        || !string.Equals(actualAudio.Trim(), expectedAudioType.Trim(), StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Định dạng hoặc âm thanh của suất vừa thay đổi. Hãy tải lại danh sách và xác nhận lại với khách.");
                     show = new Showtime
                     {
-                        ShowtimeID = showtimeId, RoomID = reader.GetInt32(0), StartTime = reader.GetDateTime(1),
-                        BasePrice = reader.GetDecimal(2), ShowFormat = reader.IsDBNull(3) ? "" : reader.GetString(3),
-                        AudioType = reader.IsDBNull(4) ? "" : reader.GetString(4), Title = reader.GetString(5),
+                        ShowtimeID = showtimeId, MovieID = actualMovieId, RoomID = reader.GetInt32(0), StartTime = showStart,
+                        BasePrice = reader.GetDecimal(2), ShowFormat = actualFormat,
+                        AudioType = actualAudio, Title = reader.GetString(5),
                         DurationMin = reader.GetInt32(6), AgeRating = reader.IsDBNull(7) ? "" : reader.GetString(7),
                         RoomName = reader.GetString(8),
                     };
@@ -255,6 +273,11 @@ namespace CinemaAPP.Services
             catch (SqlException ex) when (ex.Number is 2601 or 2627)
             {
                 throw new InvalidOperationException("Có ghế vừa được bán ở quầy khác. Vui lòng tải lại sơ đồ và chọn lại.", ex);
+            }
+            catch (SqlException ex)
+            {
+                throw new PaymentPersistenceException(
+                    "Chưa xác nhận được thanh toán. Hãy kiểm tra lịch sử giao dịch trước khi thử lại: " + ex.Message, ex);
             }
             // Dispose transaction tự rollback nếu chưa Commit, kể cả lỗi khi thêm một trong nhiều vé.
         }
