@@ -45,7 +45,7 @@ namespace CinemaAPP
             "Overview" => isAdmin
                 ? new DashboardViewModel(revenueService, showtimeService, bookingService, sessionService, timerFactory)
                 : new StaffDashboardViewModel(showtimeService, bookingService, customerService, shiftService, sessionService, timerFactory),
-            "Tickets" => new SeatMapDemoViewModel(bookingService, dataNotifier, timerFactory),
+            "Tickets" => new SeatMapViewModel(bookingService, dataNotifier, timerFactory),
             "Transactions" => new TransactionsViewModel(),
             "MyShift" => new MyShiftViewModel(),
             "Customers" => new CustomerManagementViewModel(customerService, sessionService),
