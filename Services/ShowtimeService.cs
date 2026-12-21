@@ -6,10 +6,10 @@ using Microsoft.Data.SqlClient;
 namespace CinemaAPP.Services
 {
     // Đọc / ghi bảng SHOWTIME. Lỗi CSDL không nuốt ở đây: ViewModel bắt và báo cho người dùng.
-    public class ShowtimeService
+    public class ShowtimeService : IShowtimeService
     {
-        public const int CleaningMinutes = 15;   // dọn phòng giữa 2 suất
-        public const int SaleOpenDays = 1;       // mở bán vé tại quầy cho suất trong ngày hôm nay (thống nhất với POS)
+        public const int CleaningMinutes = ShowtimeRules.CleaningMinutes;   // giữ tương thích đọc hằng cũ nếu cần
+        public const int SaleOpenDays = ShowtimeRules.SaleOpenDays;
 
         private const string SelectSql =
             @"SELECT s.ShowtimeID, s.MovieID, s.RoomID, s.StartTime, s.ShowFormat, s.AudioType, s.BasePrice,
@@ -97,6 +97,7 @@ namespace CinemaAPP.Services
         {
             using SqlConnection conn = Db.Open();
             using SqlTransaction tx = conn.BeginTransaction(IsolationLevel.Serializable);
+            bool roomChanged = false;
             try
             {
                 string roomType = LockRoom(conn, tx, s.RoomID);
@@ -105,16 +106,19 @@ namespace CinemaAPP.Services
                     throw new InvalidOperationException("Định dạng IMAX chỉ chiếu được ở phòng IMAX.");
 
                 DateTime oldStart, serverNow;
+                int oldRoomId;
                 using (var showCmd = new SqlCommand(
-                    @"SELECT StartTime, SYSDATETIME() FROM SHOWTIME WITH (UPDLOCK, HOLDLOCK) WHERE ShowtimeID = @ID", conn, tx))
+                    @"SELECT StartTime, RoomID, SYSDATETIME() FROM SHOWTIME WITH (UPDLOCK, HOLDLOCK) WHERE ShowtimeID = @ID", conn, tx))
                 {
                     showCmd.Parameters.Add("@ID", SqlDbType.Int).Value = s.ShowtimeID;
                     using SqlDataReader rd = showCmd.ExecuteReader();
                     if (!rd.Read())
                         throw new InvalidOperationException("Suất chiếu không còn tồn tại.");
                     oldStart = rd.GetDateTime(0);
-                    serverNow = rd.GetDateTime(1);
+                    oldRoomId = rd.GetInt32(1);
+                    serverNow = rd.GetDateTime(2);
                 }
+                roomChanged = s.RoomID != oldRoomId;
                 if (oldStart <= serverNow)
                     throw new InvalidOperationException("Suất đã bắt đầu nên không sửa được nữa.");
 
@@ -141,6 +145,14 @@ namespace CinemaAPP.Services
                 cmd.ExecuteNonQuery();
                 tx.Commit();
             }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                try { tx.Rollback(); } catch { }
+                throw new InvalidOperationException(
+                    roomChanged
+                        ? "Suất chiếu đã có lịch sử vé liên quan (kể cả đơn đã hủy) nên không đổi phòng chiếu được."
+                        : "Suất chiếu còn dữ liệu liên quan nên không cập nhật được.", ex);
+            }
             catch
             {
                 try { tx.Rollback(); } catch { }
@@ -149,7 +161,7 @@ namespace CinemaAPP.Services
         }
 
         // Hủy suất nguyên tử: khóa suất, kiểm tra chưa bắt đầu và chưa có vé Active rồi mới xóa.
-        // Nếu vẫn còn TICKET lịch sử (đơn đã hủy) thì FK sẽ báo SqlException 547 để ViewModel xử lý.
+        // Nếu vẫn còn TICKET lịch sử (đơn đã hủy) thì chuyển lỗi FK 547 sang InvalidOperationException để ViewModel không phụ thuộc SqlException.
         public void Delete(int showtimeId)
         {
             using SqlConnection conn = Db.Open();
@@ -178,6 +190,11 @@ namespace CinemaAPP.Services
                 cmd.Parameters.Add("@ID", SqlDbType.Int).Value = showtimeId;
                 cmd.ExecuteNonQuery();
                 tx.Commit();
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                try { tx.Rollback(); } catch { }
+                throw new InvalidOperationException("Suất chiếu còn lịch sử vé liên quan (kể cả đơn đã hủy) nên không hủy được.", ex);
             }
             catch
             {
@@ -300,7 +317,7 @@ namespace CinemaAPP.Services
         public Showtime Clash { get; }
 
         public ShowtimeOverlapException(Showtime clash)
-            : base($"Phòng đã có suất {clash.Title} ({clash.StartTime:HH:mm} – {clash.EndTime.AddMinutes(ShowtimeService.CleaningMinutes):HH:mm}).")
+            : base($"Phòng đã có suất {clash.Title} ({clash.StartTime:HH:mm} – {clash.EndTime.AddMinutes(ShowtimeRules.CleaningMinutes):HH:mm}).")
         {
             Clash = clash;
         }

@@ -1,6 +1,5 @@
 using System.Windows;
 using CinemaAPP.Models;
-using CinemaAPP.Services;
 
 namespace CinemaAPP.ViewModels
 {
@@ -23,7 +22,7 @@ namespace CinemaAPP.ViewModels
         {
             if (now >= s.EndTime) return ShowStatus.Ended;
             if (now >= s.StartTime) return ShowStatus.Showing;
-            if (s.StartTime.Date >= now.Date.AddDays(ShowtimeService.SaleOpenDays)) return ShowStatus.NotOnSale;
+            if (s.StartTime.Date >= now.Date.AddDays(ShowtimeRules.SaleOpenDays)) return ShowStatus.NotOnSale;
             return s.TotalSeats > 0 && s.SoldSeats >= s.TotalSeats ? ShowStatus.SoldOut : ShowStatus.OnSale;
         }
 
@@ -50,7 +49,7 @@ namespace CinemaAPP.ViewModels
             : $"{Data.ShowFormat} {Data.AudioType}";
         public string StartText => Data.StartTime.ToString("HH:mm");
         public string EndText => Data.EndTime.ToString("HH:mm");
-        public string FreeAtText => $"Phòng trống lúc {Data.EndTime.AddMinutes(ShowtimeService.CleaningMinutes):HH:mm}";
+        public string FreeAtText => $"Phòng trống lúc {Data.EndTime.AddMinutes(ShowtimeRules.CleaningMinutes):HH:mm}";
         public string SeatsText => $"{Data.SoldSeats}/{Data.TotalSeats} ghế";
         public double FillPercent => Data.TotalSeats == 0 ? 0 : 100.0 * Data.SoldSeats / Data.TotalSeats;
         public string FillText => $"{FillPercent:0}%";

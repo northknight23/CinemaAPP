@@ -68,6 +68,7 @@ namespace CinemaAPP.ViewModels
                 movie.Showtimes.Add(new ShowtimeOption
                 {
                     ShowtimeID = s.ShowtimeID,
+                    MovieID = s.MovieID,
                     RoomID = s.RoomID,
                     StartTime = s.StartTime,
                     BasePrice = s.BasePrice,

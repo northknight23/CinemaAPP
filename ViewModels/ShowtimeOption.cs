@@ -1,5 +1,5 @@
 using CinemaAPP.Helpers;
-using CinemaAPP.Services;
+using CinemaAPP.Models;
 
 namespace CinemaAPP.ViewModels
 {
@@ -7,6 +7,8 @@ namespace CinemaAPP.ViewModels
     public class ShowtimeOption : ObservableObject
     {
         public int ShowtimeID { get; init; }
+        private int movieId;
+        public int MovieID { get => movieId; set => SetProperty(ref movieId, value); }
         private int roomId;
         public int RoomID { get => roomId; set => SetProperty(ref roomId, value); }
         private decimal basePrice;
@@ -18,7 +20,7 @@ namespace CinemaAPP.ViewModels
                 DateTime now = DateTime.Now;
                 return StartTime > now
                     && StartTime.Date >= now.Date
-                    && StartTime.Date < now.Date.AddDays(ShowtimeService.SaleOpenDays)
+                    && StartTime.Date < now.Date.AddDays(ShowtimeRules.SaleOpenDays)
                     && FreeSeats > 0;
             }
         }
@@ -118,7 +120,7 @@ namespace CinemaAPP.ViewModels
         {
             if (now >= EndTime) return "END";
             if (now >= StartTime) return "START";
-            if (StartTime.Date < now.Date || StartTime.Date >= now.Date.AddDays(ShowtimeService.SaleOpenDays)) return "KHÁC NGÀY";
+            if (StartTime.Date < now.Date || StartTime.Date >= now.Date.AddDays(ShowtimeRules.SaleOpenDays)) return "KHÁC NGÀY";
             return FreeSeats <= 0 ? "ĐÃ HẾT GHẾ" : "";
         }
 

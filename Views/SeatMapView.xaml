@@ -39,8 +39,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1.5"/>
             <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Padding" Value="10,10,2,2"/>
-            <Setter Property="Margin" Value="0,0,8,10"/>
+            <Setter Property="Padding" Value="8,8,2,2"/>
+            <Setter Property="Margin" Value="0,0,6,8"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
@@ -53,14 +53,14 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Background" Value="{DynamicResource SubtleBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
-            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Body" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                                CornerRadius="8" Padding="10,7">
+                                CornerRadius="8" Padding="7,6">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -194,8 +194,8 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Background" Value="{DynamicResource SubtleBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="4,6"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -222,7 +222,8 @@
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
-            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="12,7"/>
         </Style>
 
         <!-- Ô chọn phương thức thanh toán (RadioButton: chỉ 1 ô được chọn) -->
@@ -349,41 +350,44 @@
 
     <!-- Không có thanh tiêu đề riêng: logo, nhân viên, Đăng xuất thuộc khung app (MainWindow của B) -->
     <Grid Background="{DynamicResource PageBrush}">
-        <Grid Margin="12">
+        <!-- Tổng MinWidth 3 cột = 195 + 300 + 270 = 765 để vừa trọn cửa sổ 1100 × 720, ưu tiên giữ đủ cột thanh toán bên phải -->
+        <Grid Margin="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="280"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="310"/>
+                <ColumnDefinition Width="0.45*" MinWidth="195" MaxWidth="260"/>
+                <ColumnDefinition Width="*" MinWidth="300"/>
+                <ColumnDefinition Width="0.55*" MinWidth="270" MaxWidth="310"/>
             </Grid.ColumnDefinitions>
 
             <!-- ===== Cột trái: suất chiếu hôm nay, mỗi phim một khung ===== -->
-            <Border Style="{StaticResource Card}" Padding="14,16,6,6">
+            <Border Style="{StaticResource Card}" Padding="10,12,4,6">
                 <DockPanel>
-                    <DockPanel DockPanel.Dock="Top" Margin="0,0,8,12">
-                        <Button DockPanel.Dock="Right" Content="Tải lại" Command="{Binding ReloadCommand}" Style="{StaticResource LinkButton}" Margin="8,0,0,0"/>
-                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" VerticalAlignment="Center">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,6,10">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Tải lại" Command="{Binding ReloadCommand}" Style="{StaticResource LinkButton}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Suất chiếu hôm nay" Style="{StaticResource SectionTitle}" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,0">
                             <Run Text="{Binding ShowtimeCount, Mode=OneWay}"/><Run Text=" suất"/>
                         </TextBlock>
-                        <TextBlock Text="Suất chiếu hôm nay" Style="{StaticResource SectionTitle}"/>
-                    </DockPanel>
+                    </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Movies}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Style="{StaticResource MovieGroup}">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,8,8">
+                                            <DockPanel Margin="0,0,6,6">
                                                 <ContentControl DockPanel.Dock="Right" Margin="6,0,0,0" Content="{Binding PosterPath, Converter={StaticResource Poster}}"
                                                                 Style="{StaticResource CompactMoviePosterFrame}"/>
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" FontSize="13"/>
-                                                        <Border Style="{StaticResource AgeChip}" Margin="6,0,0,0">
+                                                    <DockPanel>
+                                                        <Border DockPanel.Dock="Right" Style="{StaticResource AgeChip}" Margin="4,0,0,0">
                                                             <TextBlock Text="{Binding AgeRating}" FontSize="10" FontWeight="Bold"/>
                                                         </Border>
-                                                    </StackPanel>
+                                                        <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                    </DockPanel>
                                                     <TextBlock Text="{Binding InfoLine}" Style="{StaticResource Muted}" FontSize="11"
-                                                               Margin="0,2,0,0"/>
+                                                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                                 </StackPanel>
                                             </DockPanel>
                                             <!-- Suất của phim: 2 thẻ mỗi hàng -->
@@ -399,8 +403,8 @@
                                                                 Command="{Binding DataContext.SelectShowtimeCommand,
                                                                           RelativeSource={RelativeSource AncestorType=UserControl}}">
                                                             <StackPanel>
-                                                                <TextBlock Text="{Binding StartText}" FontSize="17" FontWeight="Bold"/>
-                                                                <TextBlock Text="{Binding RoomFormat}" FontSize="11" Opacity="0.8"/>
+                                                                <TextBlock Text="{Binding StartText}" FontSize="15.5" FontWeight="Bold"/>
+                                                                <TextBlock Text="{Binding RoomFormat}" FontSize="10.5" Opacity="0.8" TextTrimming="CharacterEllipsis"/>
                                                                 <ContentPresenter Content="{Binding}"
                                                                                   ContentTemplate="{StaticResource ShowtimeAvailabilityTemplate}"/>
                                                             </StackPanel>
@@ -418,7 +422,7 @@
             </Border>
 
             <!-- ===== Cột giữa: sơ đồ ghế của suất đang chọn ===== -->
-            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="12,0">
+            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="10,0" Padding="14,14">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -454,8 +458,12 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <!-- Viewbox co giãn cả sơ đồ cho vừa khung (màn quầy to thì ghế to, dễ bấm) -->
-                    <Viewbox Grid.Row="1" Stretch="Uniform" Margin="0,8,0,12">
+                    <!-- Giữ kích thước tối thiểu dễ bấm khi thu nhỏ cửa sổ (tự bật cuộn), phóng to gọn trên màn lớn -->
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Margin="0,8,0,12">
+                        <Viewbox Stretch="Uniform"
+                                 MinWidth="520" MinHeight="340"
+                                 Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
+                                 Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
                         <StackPanel>
                             <!-- Màn hình chiếu: đường cong phát sáng + vùng ánh sáng hắt xuống phía ghế -->
                             <Grid Width="560" Height="78" Margin="0,0,0,4">
@@ -514,7 +522,8 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
-                    </Viewbox>
+                        </Viewbox>
+                    </ScrollViewer>
 
                     <!-- Chú thích -->
                     <Border Grid.Row="2" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0"
@@ -560,7 +569,7 @@
             </Border>
 
             <!-- ===== Cột phải: đơn hiện tại và thanh toán ===== -->
-            <Border Grid.Column="2" Style="{StaticResource Card}">
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12,14">
                 <DockPanel>
                     <!-- Phần đáy cột (từ dưới lên): nút Thanh toán, thông báo, phương thức thanh toán -->
                     <Button x:Name="CheckoutButton" DockPanel.Dock="Bottom"
@@ -655,7 +664,7 @@
                         </RadioButton>
                     </UniformGrid>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Command="{Binding ClearCommand}" VerticalAlignment="Center">

@@ -25,10 +25,15 @@ namespace CinemaAPP.ViewModels
     // Hóa đơn và báo cáo chốt ca đều đọc / ghi trực tiếp trên SQL Server.
     public class MyShiftViewModel : ObservableObject
     {
-        private readonly BookingService bookingService = new();
-        private readonly ShiftService shiftService = new();
+        private enum ShiftLoadState { Loading, Loaded, Failed }
+
+        private readonly IBookingService bookingService;
+        private readonly IShiftService shiftService;
+        private readonly ISessionService sessionService;
         private List<SaleRecord> cachedSales = new();
         private long loadVersion;
+        private ShiftLoadState loadState = ShiftLoadState.Loading;
+        private bool isShowingLoadError;
 
         private bool isBusy;
         public bool IsBusy
@@ -45,22 +50,31 @@ namespace CinemaAPP.ViewModels
         public const string AllMethods = "Tất cả thanh toán";
 
         // Người đang đăng nhập (cùng cách lấy với màn Bán vé để thấy đúng đơn mình vừa bán)
-        public string StaffName { get; } = AppSession.CurrentUser?.FullName ?? "Quản trị viên";
-        public string StaffUsername { get; } = AppSession.CurrentUser?.Username ?? "admin";
+        public string StaffName { get; }
+        public string StaffUsername { get; }
         public DateTime ShiftDay { get; } = DateTime.Today;
 
         public string ShiftTitle => $"Ca hôm nay · {ShiftDay:dd/MM/yyyy}";
         public string ShiftSubText => $"{StaffName} · {StaffUsername}";
 
-        // Trạng thái ca: Open = đang bán; Pending = đã nộp chốt ca, chờ Quản trị viên; Done = đã bàn giao
-        public string ShiftStatusKind => currentShift?.IsConfirmed == true ? "Done" : currentShift?.IsReported == true ? "Pending" : "Open";
+        // Trạng thái ca: Loading = đang tải; Error = tải lỗi; Open = đang bán; Pending = đã nộp chốt ca; Done = đã bàn giao
+        public string ShiftStatusKind => loadState switch
+        {
+            ShiftLoadState.Loading => "Loading",
+            ShiftLoadState.Failed => "Error",
+            _ => currentShift?.IsConfirmed == true ? "Done"
+                : currentShift?.IsReported == true ? "Pending" : "Open",
+        };
         public string ShiftStatusText => ShiftStatusKind switch
         {
+            "Loading" => "Đang tải…",
+            "Error" => "Chưa tải được",
             "Done" => "Đã bàn giao",
             "Pending" => "Đã chốt · chờ xác nhận",
             _ => "Đang mở",
         };
-        public bool IsShiftOpen => ShiftStatusKind == "Open";
+        public bool IsShiftOpen => loadState == ShiftLoadState.Loaded && ShiftStatusKind == "Open";
+        public bool IsLoadFailed => loadState == ShiftLoadState.Failed;
 
         // ================= Tab =================
         private bool isListTab = true;
@@ -72,7 +86,7 @@ namespace CinemaAPP.ViewModels
                 if (SetProperty(ref isListTab, value))
                 {
                     OnPropertyChanged(nameof(IsCloseTab));
-                    Message = "";
+                    if (!isShowingLoadError) Message = "";
                 }
             }
         }
@@ -153,6 +167,7 @@ namespace CinemaAPP.ViewModels
             get
             {
                 if (SelectedSale == null || SelectedSale.IsCancelled) return "";
+                if (loadState != ShiftLoadState.Loaded) return "Chưa tải được trạng thái ca nên tạm khóa hủy vé. Hãy bấm Tải lại.";
                 if (!IsShiftOpen) return "Ca đã chốt nên không hủy được nữa. Cần hủy thì báo Quản trị viên.";
                 if (SelectedSale.ShowStart <= DateTime.Now) return "Suất chiếu đã bắt đầu nên không hủy được. Cần hủy thì báo Quản trị viên.";
                 return "";
@@ -196,10 +211,14 @@ namespace CinemaAPP.ViewModels
         public string DiffLabel { get => diffLabel; private set => SetProperty(ref diffLabel, value); }
         public string DiffKind { get => diffKind; private set => SetProperty(ref diffKind, value); }   // "", Even, Short, Over
 
-        public string CloseStatusText => currentShift is { IsConfirmed: true } s
+        public string CloseStatusText => loadState == ShiftLoadState.Loading
+            ? "Đang tải dữ liệu ca hôm nay từ SQL Server…"
+            : loadState == ShiftLoadState.Failed
+            ? "Không tải được trạng thái ca từ SQL Server. Hãy bấm Tải lại trước khi nộp chốt ca."
+            : currentShift is { IsConfirmed: true } s
             ? $"Đã bàn giao lúc {s.ConfirmedAt:HH:mm} · xác nhận bởi {s.ConfirmedByName}"
             : currentShift is { IsReported: true } r
-            ? $"Đã nộp chốt ca lúc {r.ReportedAt:HH:mm}. Chờ Quản trị viên đếm két và xác nhận.": "";
+            ? $"Đã nộp chốt ca lúc {r.ReportedAt:HH:mm}. Chờ Quản trị viên đếm két và xác nhận." : "";
 
         // ================= Thông báo =================
         private string message = "";
@@ -212,22 +231,36 @@ namespace CinemaAPP.ViewModels
         public ICommand ConfirmCancelCommand { get; }
         public ICommand BackCommand { get; }
         public ICommand SubmitShiftCommand { get; }
+        public ICommand ReloadCommand { get; }
 
-        public MyShiftViewModel()
+        public MyShiftViewModel(
+            IBookingService bookingService,
+            IShiftService shiftService,
+            ISessionService sessionService)
         {
+            this.bookingService = bookingService ?? throw new ArgumentNullException(nameof(bookingService));
+            this.shiftService = shiftService ?? throw new ArgumentNullException(nameof(shiftService));
+            this.sessionService = sessionService ?? throw new ArgumentNullException(nameof(sessionService));
+            StaffName = this.sessionService.CurrentUser?.FullName ?? "Quản trị viên";
+            StaffUsername = this.sessionService.CurrentUser?.Username ?? "admin";
+
             AskCancelCommand = new RelayCommand(_ => IsConfirmingCancel = true, _ => !IsBusy && CanCancel && SelectedReason != null);
             ConfirmCancelCommand = new AsyncRelayCommand(_ => CancelSelectedAsync(), _ => !IsBusy && CanCancel && SelectedReason != null);
             BackCommand = new RelayCommand(_ => IsConfirmingCancel = false);
             SubmitShiftCommand = new AsyncRelayCommand(_ => SubmitShiftAsync(), _ => !IsBusy && IsShiftOpen && Format.TryParseMoney(CountedCashText) != null);
+            ReloadCommand = new AsyncRelayCommand(_ => RefreshAsync(), _ => !IsBusy);
 
             _ = RefreshAsync();
         }
 
-        internal async Task RefreshAsync()
+        internal async Task<(bool Ok, string? Error)> RefreshAsync()
         {
             long version = ++loadVersion;
             DateTime day = ShiftDay;
             string username = StaffUsername;
+            loadState = ShiftLoadState.Loading;
+            NotifyShiftState();
+            UpdateDiff();
 
             List<SaleRecord> stored;
             ShiftHandover? shift;
@@ -239,20 +272,24 @@ namespace CinemaAPP.ViewModels
                 var shiftTask = Task.Run(() => shiftService.GetForStaff(day, username));
 
                 await Task.WhenAll(salesTask, shiftTask);
-                if (version != loadVersion) return;
+                if (version != loadVersion) return (false, null);
 
                 stored = salesTask.Result;
                 shift = shiftTask.Result;
             }
             catch (Exception ex)
             {
-                if (version != loadVersion) return;
+                if (version != loadVersion) return (false, null);
+                loadState = ShiftLoadState.Failed;
                 cachedSales = new List<SaleRecord>();
-                Invoices.Clear(); SelectedSale = null; IsEmpty = true;
+                currentShift = null;
+                ClearSummary();
+                isShowingLoadError = true;
                 IsMessageError = true; Message = "Không tải được dữ liệu ca từ SQL Server: " + ex.Message;
-                return;
+                return (false, ex.Message);
             }
 
+            loadState = ShiftLoadState.Loaded;
             cachedSales = stored;
             currentShift = shift;
             if (currentShift != null)
@@ -265,7 +302,46 @@ namespace CinemaAPP.ViewModels
                 OnPropertyChanged(nameof(CountedCashText));
                 OnPropertyChanged(nameof(ShiftNote));
             }
+            if (isShowingLoadError)
+            {
+                isShowingLoadError = false;
+                IsMessageError = false;
+                Message = "";
+            }
             ApplyFilters();
+            return (true, null);
+        }
+
+        private void NotifyShiftState()
+        {
+            OnPropertyChanged(nameof(ShiftStatusKind));
+            OnPropertyChanged(nameof(ShiftStatusText));
+            OnPropertyChanged(nameof(IsShiftOpen));
+            OnPropertyChanged(nameof(IsLoadFailed));
+            OnPropertyChanged(nameof(CloseStatusText));
+            CommandManager.InvalidateRequerySuggested();
+        }
+
+        private void ClearSummary()
+        {
+            Invoices.Clear();
+            ShowRows.Clear();
+            MethodRows.Clear();
+            CancelledSales.Clear();
+            SelectedSale = null;
+            IsEmpty = true;
+            OrdersText = "—";
+            TicketsText = "—";
+            RevenueText = "—";
+            CancelledText = "—";
+            RefundText = "";
+            systemCash = 0;
+            SystemCashText = "—";
+            TotalTicketsText = "—";
+            TotalRevenueText = "—";
+            NotifyShiftState();
+            RaiseCancelState();
+            UpdateDiff();
         }
 
         private void ApplyFilters()
@@ -316,10 +392,7 @@ namespace CinemaAPP.ViewModels
             TotalTicketsText = Format.Number(paid.Sum(s => s.TicketCount));
             TotalRevenueText = paid.Sum(s => s.Total).ToString("N0", Format.Vi);
 
-            OnPropertyChanged(nameof(ShiftStatusKind));
-            OnPropertyChanged(nameof(ShiftStatusText));
-            OnPropertyChanged(nameof(IsShiftOpen));
-            OnPropertyChanged(nameof(CloseStatusText));
+            NotifyShiftState();
             RaiseCancelState();
             UpdateDiff();
         }
@@ -344,20 +417,32 @@ namespace CinemaAPP.ViewModels
             SaleRecord sale = SelectedSale;
             string note = CancelNote.Trim();
             string reason = note == "" ? SelectedReason : $"{SelectedReason} ({note})";
-            int actorId = AppSession.CurrentUser?.AccountID ?? 0;
+            int actorId = sessionService.CurrentUser?.AccountID ?? 0;
 
             IsBusy = true;
             try
             {
                 await Task.Run(() => bookingService.CancelBooking(sale.BookingID, actorId, reason));
                 IsConfirmingCancel = false;
-                await RefreshAsync();
-                IsMessageError = false;
                 string pointsRefund = sale.PointsUsed > 0 ? $", hoàn lại {Format.Number(sale.PointsUsed)} điểm đã dùng" : "";
-                Message = $"Đã hủy đơn {sale.Code} cho khách: {sale.TicketCount} ghế được mở bán lại, hoàn {sale.AmountText}{pointsRefund}.";
+                string successMsg = $"Đã hủy đơn {sale.Code} cho khách: {sale.TicketCount} ghế được mở bán lại, hoàn {sale.AmountText}{pointsRefund}.";
+                var (refreshed, refreshError) = await RefreshAsync();
+                if (refreshed)
+                {
+                    isShowingLoadError = false;
+                    IsMessageError = false;
+                    Message = successMsg;
+                }
+                else if (refreshError != null)
+                {
+                    isShowingLoadError = true;
+                    IsMessageError = true;
+                    Message = $"{successMsg} Tuy nhiên chưa tải lại được dữ liệu ca mới từ SQL Server ({refreshError}). Hãy bấm Tải lại.";
+                }
             }
             catch (Exception ex)
             {
+                isShowingLoadError = false;
                 IsMessageError = true; Message = "Chưa hủy đơn: " + ex.Message;
             }
             finally
@@ -369,14 +454,24 @@ namespace CinemaAPP.ViewModels
         private async Task SubmitShiftAsync()
         {
             if (IsBusy) return;
-            if (AppSession.CurrentUser is not { IsAdmin: false } user)
+            if (!IsShiftOpen)
             {
+                IsMessageError = true;
+                Message = loadState == ShiftLoadState.Failed
+                    ? "Chưa tải được trạng thái ca từ SQL Server. Hãy bấm Tải lại trước khi nộp chốt ca."
+                    : "Ca hiện không ở trạng thái mở nên không thể nộp báo cáo chốt ca.";
+                return;
+            }
+            if (sessionService.CurrentUser is not { IsAdmin: false } user)
+            {
+                isShowingLoadError = false;
                 IsMessageError = true;
                 Message = "Cần đăng nhập tài khoản nhân viên để nộp báo cáo chốt ca.";
                 return;
             }
             if (Format.TryParseMoney(CountedCashText) is not decimal counted)
             {
+                isShowingLoadError = false;
                 IsMessageError = true;
                 Message = "Số tiền mặt đếm thực tế không hợp lệ (chỉ nhập số nguyên không âm).";
                 return;
@@ -387,16 +482,28 @@ namespace CinemaAPP.ViewModels
             IsBusy = true;
             try
             {
-                await Task.Run(() => shiftService.SubmitShiftReport(day, user.AccountID, counted, note));
-                decimal diff = counted - systemCash;
-                await RefreshAsync();
-                IsMessageError = diff != 0;
-                Message = diff == 0
+                decimal latestSystemCash = await Task.Run(() => shiftService.SubmitShiftReport(day, user.AccountID, counted, note));
+                decimal diff = counted - latestSystemCash;
+                string successMsg = diff == 0
                     ? $"Đã nộp chốt ca: tiền mặt khớp {Format.Money(counted)}. Chờ Quản trị viên xác nhận."
-                    : $"Đã nộp chốt ca, {(diff < 0 ? "thiếu" : "thừa")} {Format.Money(Math.Abs(diff))} so với hệ thống. Chờ Quản trị viên xác nhận.";
+                    : $"Đã nộp chốt ca, {(diff < 0 ? "thiếu" : "thừa")} {Format.Money(Math.Abs(diff))} so với hệ thống ({Format.Money(latestSystemCash)}). Chờ Quản trị viên xác nhận.";
+                var (refreshed, refreshError) = await RefreshAsync();
+                if (refreshed)
+                {
+                    isShowingLoadError = false;
+                    IsMessageError = diff != 0;
+                    Message = successMsg;
+                }
+                else if (refreshError != null)
+                {
+                    isShowingLoadError = true;
+                    IsMessageError = true;
+                    Message = $"{successMsg} Tuy nhiên chưa tải lại được dữ liệu ca mới từ SQL Server ({refreshError}). Hãy bấm Tải lại.";
+                }
             }
             catch (Exception ex)
             {
+                isShowingLoadError = false;
                 IsMessageError = true;
                 Message = "Chưa nộp chốt ca: " + ex.Message;
             }
@@ -409,6 +516,13 @@ namespace CinemaAPP.ViewModels
         // Chênh lệch = tiền đếm thực tế − tiền mặt theo hệ thống
         private void UpdateDiff()
         {
+            if (loadState != ShiftLoadState.Loaded)
+            {
+                DiffKind = "";
+                DiffLabel = loadState == ShiftLoadState.Failed ? "Chênh lệch (chưa xác định)" : "Đang tải số hệ thống…";
+                DiffText = "—";
+                return;
+            }
             decimal? counted = Format.TryParseMoney(CountedCashText);
             if (counted == null)
             {

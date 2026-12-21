@@ -18,8 +18,8 @@ namespace CinemaAPP.ViewModels
             { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
 
         // Service nhận từ App.xaml.cs (không tự new) để thay được bằng bản giả khi kiểm thử
-        private readonly ShowtimeService showtimes;
-        private readonly BookingService booking;
+        private readonly IShowtimeService showtimes;
+        private readonly IBookingService booking;
         private readonly IRevenueService revenue;   // tiền + vé: dùng chung với màn Thống kê doanh thu
         private readonly ISessionService session;
         private readonly IAppTimer autoRefresh;   // tự tải lại mỗi 2 phút khi màn đang mở (Activate/Deactivate)
@@ -169,7 +169,7 @@ namespace CinemaAPP.ViewModels
         public ICommand SetRangeCommand { get; }
         public ICommand SortCommand { get; }
 
-        public DashboardViewModel(IRevenueService revenue, ShowtimeService showtimes, BookingService booking,
+        public DashboardViewModel(IRevenueService revenue, IShowtimeService showtimes, IBookingService booking,
                                   ISessionService session, ITimerFactory timerFactory)
         {
             this.revenue = revenue ?? throw new ArgumentNullException(nameof(revenue));

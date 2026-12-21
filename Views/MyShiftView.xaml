@@ -17,11 +17,19 @@
                 <ResourceDictionary Source="/CinemaAPP;component/Resources/SalesControls.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Chip trạng thái ca: Đang mở xanh lá, Chờ xác nhận xanh dương, Đã bàn giao xám -->
+            <!-- Chip trạng thái ca: Đang mở xanh lá, Chờ xác nhận xanh dương, Đã bàn giao xám, Đang tải xám, Lỗi đỏ -->
             <Style x:Key="ShiftChip" TargetType="Border" BasedOn="{StaticResource Chip}">
                 <Setter Property="Background" Value="{DynamicResource SuccessBgBrush}"/>
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource SuccessBrush}"/>
                 <Style.Triggers>
+                    <DataTrigger Binding="{Binding ShiftStatusKind}" Value="Loading">
+                        <Setter Property="Background" Value="{DynamicResource SubtleBrush}"/>
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding ShiftStatusKind}" Value="Error">
+                        <Setter Property="Background" Value="{DynamicResource ErrorBgBrush}"/>
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorBrush}"/>
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding ShiftStatusKind}" Value="Pending">
                         <Setter Property="Background" Value="{DynamicResource InfoBgBrush}"/>
                         <Setter Property="TextElement.Foreground" Value="{DynamicResource InfoBrush}"/>
@@ -63,12 +71,21 @@
                 <TextBlock Text="{Binding ShiftSubText}" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Visibility="{Binding IsListTab, Converter={StaticResource BoolToVis}}">
-                <ComboBox Style="{StaticResource FilterCombo}" Width="150" ItemsSource="{Binding MethodOptions}"
-                          SelectedItem="{Binding SelectedMethod}"/>
-                <TextBox Style="{StaticResource InputBox}" Width="190" Height="36" Margin="8,0,0,0" Tag="⌕  Mã đơn, SĐT hoặc tên khách"
-                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding IsListTab, Converter={StaticResource BoolToVis}}">
+                    <ComboBox Style="{StaticResource FilterCombo}" Width="150" ItemsSource="{Binding MethodOptions}"
+                              SelectedItem="{Binding SelectedMethod}"/>
+                    <TextBox Style="{StaticResource InputBox}" Width="180" Height="36" Margin="8,0,0,0" Tag="⌕  Mã đơn, SĐT hoặc tên khách"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <Button Style="{StaticResource OutlineButton}" Width="36" Height="36" Margin="8,0,0,0"
+                        ToolTip="Tải lại dữ liệu ca" Command="{Binding ReloadCommand}">
+                    <Path Data="{StaticResource IcRefresh}" Stroke="{DynamicResource TextBrush}"
+                          Width="16" Height="16" Stretch="None" StrokeThickness="1.33"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Button>
             </StackPanel>
         </DockPanel>
 
@@ -118,18 +135,23 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <TextBlock Text="{Binding Message}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsMessageError}" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Height="30" Width="76" Margin="10,0,0,0"
+                        Content="Thử lại" FontSize="12" Command="{Binding ReloadCommand}"
+                        Visibility="{Binding IsLoadFailed, Converter={StaticResource BoolToVis}}"/>
+                <TextBlock Text="{Binding Message}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMessageError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DockPanel>
         </Border>
 
         <!-- ================= TAB 1: HÓA ĐƠN TRONG CA ================= -->
@@ -580,18 +602,24 @@
                     <Button DockPanel.Dock="Bottom" Content="NỘP BÁO CÁO CHỐT CA" Style="{StaticResource SolidButton}" Height="44"
                             Background="{DynamicResource SuccessBrush}" FontSize="14" Command="{Binding SubmitShiftCommand}"/>
 
-                    <!-- Đã nộp / đã bàn giao -->
-                    <Border DockPanel.Dock="Bottom" Background="{DynamicResource InfoBgBrush}" CornerRadius="8" Padding="12,8" Margin="0,0,0,10">
+                    <!-- Trạng thái tải / đã nộp / đã bàn giao -->
+                    <Border DockPanel.Dock="Bottom" CornerRadius="8" Padding="12,8" Margin="0,0,0,10">
                         <Border.Style>
                             <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource InfoBgBrush}"/>
+                                <Setter Property="TextElement.Foreground" Value="{DynamicResource InfoBrush}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding CloseStatusText}" Value="">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsLoadFailed}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource WarningBgBrush}"/>
+                                        <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}"/>
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock Text="{Binding CloseStatusText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource InfoBrush}"/>
+                        <TextBlock Text="{Binding CloseStatusText}" TextWrapping="Wrap" FontSize="12"/>
                     </Border>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,0,10">

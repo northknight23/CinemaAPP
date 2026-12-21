@@ -22,10 +22,10 @@ namespace CinemaAPP.ViewModels
         private ObservableCollection<Customer> recentLookups => session.RecentLookups;
 
         // Service nhận từ App.xaml.cs (không tự new) để thay được bằng bản giả khi kiểm thử
-        private readonly ShowtimeService dashboard;
-        private readonly BookingService booking;
+        private readonly IShowtimeService dashboard;
+        private readonly IBookingService booking;
         private readonly ICustomerService customers;
-        private readonly ShiftService shifts;
+        private readonly IShiftService shifts;
         private readonly ISessionService session;
         private ShiftHandover? currentShift;   // null = ca đang mở
         // Tự tải lại mỗi 1 phút khi màn đang mở (Activate/Deactivate)
@@ -136,8 +136,8 @@ namespace CinemaAPP.ViewModels
         public ICommand LookupCommand { get; }
         public ICommand LookupRecentCommand { get; }
 
-        public StaffDashboardViewModel(ShowtimeService showtimes, BookingService booking, ICustomerService customers,
-                                       ShiftService shifts, ISessionService session, ITimerFactory timerFactory)
+        public StaffDashboardViewModel(IShowtimeService showtimes, IBookingService booking, ICustomerService customers,
+                                       IShiftService shifts, ISessionService session, ITimerFactory timerFactory)
         {
             dashboard = showtimes ?? throw new ArgumentNullException(nameof(showtimes));
             this.booking = booking ?? throw new ArgumentNullException(nameof(booking));

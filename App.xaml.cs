@@ -16,15 +16,15 @@ namespace CinemaAPP
 
         private static readonly IMovieService movieService = new MovieService();
         private static readonly IRoomService roomService = new RoomService(dataNotifier);
-        private static readonly BookingService bookingService = new BookingService(dataNotifier);
+        private static readonly IBookingService bookingService = new BookingService(dataNotifier);
 
-        // Service của các màn A (Đăng nhập, Tổng quan, Khách hàng, Tài khoản, Doanh thu).
-        // Không giữ trạng thái (mỗi lệnh tự mở kết nối) → dùng chung một bản cho cả app.
+        // Service của các màn A & C (Đăng nhập, Tổng quan, Khách hàng, Tài khoản, Doanh thu, Suất chiếu, Chốt ca).
+        // Không giữ trạng thái (mỗi lệnh tự mở kết nối) → dùng chung một bản cho cả app qua interface.
         private static readonly IAccountService accountService = new AccountService();
         private static readonly ICustomerService customerService = new CustomerService();
         private static readonly IRevenueService revenueService = new RevenueService();
-        private static readonly ShowtimeService showtimeService = new ShowtimeService();
-        private static readonly ShiftService shiftService = new ShiftService();
+        private static readonly IShowtimeService showtimeService = new ShowtimeService();
+        private static readonly IShiftService shiftService = new ShiftService();
 
         public static LoginViewModel CreateLoginViewModel()
         {
@@ -45,13 +45,13 @@ namespace CinemaAPP
             "Overview" => isAdmin
                 ? new DashboardViewModel(revenueService, showtimeService, bookingService, sessionService, timerFactory)
                 : new StaffDashboardViewModel(showtimeService, bookingService, customerService, shiftService, sessionService, timerFactory),
-            "Tickets" => new SeatMapViewModel(bookingService, dataNotifier, timerFactory),
-            "Transactions" => new TransactionsViewModel(),
-            "MyShift" => new MyShiftViewModel(),
+            "Tickets" => new SeatMapViewModel(bookingService, customerService, shiftService, sessionService, dataNotifier, timerFactory),
+            "Transactions" => new TransactionsViewModel(bookingService, shiftService, sessionService),
+            "MyShift" => new MyShiftViewModel(bookingService, shiftService, sessionService),
             "Customers" => new CustomerManagementViewModel(customerService, sessionService),
             "Movies" => new MovieManagementViewModel(movieService, dialogService),
             "Rooms" => new RoomManagementViewModel(roomService, dataNotifier, timerFactory),
-            "Showtimes" => new ShowtimeManagementViewModel(),
+            "Showtimes" => new ShowtimeManagementViewModel(showtimeService, movieService),
             "Accounts" => new AccountManagementViewModel(accountService, sessionService),
             "Revenue" => new RevenueViewModel(revenueService),
             _ => null

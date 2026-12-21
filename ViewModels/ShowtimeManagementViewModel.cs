@@ -2,7 +2,6 @@ using System.Windows.Input;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
 using CinemaAPP.Services;
-using Microsoft.Data.SqlClient;
 
 namespace CinemaAPP.ViewModels
 {
@@ -29,10 +28,10 @@ namespace CinemaAPP.ViewModels
         private const string AllMovies = "Tất cả phim";
         private const string AllRooms = "Tất cả phòng";
         private const string AllStatus = "Tất cả trạng thái";
-        private const int Clean = ShowtimeService.CleaningMinutes;
+        private const int Clean = ShowtimeRules.CleaningMinutes;
 
-        private readonly ShowtimeService service = new();
-        private readonly MovieService movieService = new();
+        private readonly IShowtimeService service;
+        private readonly IMovieService movieService;
         private List<Showtime> week = new();                                  // suất của 7 ngày đang xem
         private readonly Dictionary<DateTime, List<Showtime>> otherDays = new(); // ngày ngoài tuần, đọc khi form cần
         private readonly HashSet<DateTime> loadingOtherDays = new();
@@ -52,8 +51,10 @@ namespace CinemaAPP.ViewModels
             }
         }
 
-        public ShowtimeManagementViewModel()
+        public ShowtimeManagementViewModel(IShowtimeService service, IMovieService movieService)
         {
+            this.service = service ?? throw new ArgumentNullException(nameof(service));
+            this.movieService = movieService ?? throw new ArgumentNullException(nameof(movieService));
             weekStart = DateTime.Today;
             selectedDate = DateTime.Today;
 
@@ -217,7 +218,8 @@ namespace CinemaAPP.ViewModels
             bool failed = false;
             try
             {
-                loaded = await Task.Run(() => service.GetRange(targetStart, targetStart.AddDays(7)));
+                // Đọc dư 1 ngày trước và 1 ngày sau để phát hiện chính xác phim chiếu xuyên qua 0h00
+                loaded = await Task.Run(() => service.GetRange(targetStart.AddDays(-1), targetStart.AddDays(8)));
             }
             catch (Exception ex)
             {
@@ -240,9 +242,10 @@ namespace CinemaAPP.ViewModels
             OnPropertyChanged(nameof(Days));
             OnPropertyChanged(nameof(WeekText));
 
-            // Ô lọc phim / phòng lấy theo cả tuần để không nhảy khi đổi ngày
-            MovieFilterOptions = new List<string> { AllMovies }.Concat(week.Select(s => s.Title).Distinct().OrderBy(t => t)).ToList();
-            RoomFilterOptions = new List<string> { AllRooms }.Concat(week.Select(s => s.RoomName).Distinct().OrderBy(t => t)).ToList();
+            // Ô lọc phim / phòng lấy theo đúng 7 ngày của tuần (bỏ ngày đệm xuyên đêm) để không nhảy khi đổi ngày
+            var weekOnly = week.Where(s => s.StartTime >= weekStart && s.StartTime < weekStart.AddDays(7)).ToList();
+            MovieFilterOptions = new List<string> { AllMovies }.Concat(weekOnly.Select(s => s.Title).Distinct().OrderBy(t => t)).ToList();
+            RoomFilterOptions = new List<string> { AllRooms }.Concat(weekOnly.Select(s => s.RoomName).Distinct().OrderBy(t => t)).ToList();
             if (!MovieFilterOptions.Contains(selectedMovieFilter)) selectedMovieFilter = AllMovies;
             if (!RoomFilterOptions.Contains(selectedRoomFilter)) selectedRoomFilter = AllRooms;
             OnPropertyChanged(nameof(MovieFilterOptions)); OnPropertyChanged(nameof(SelectedMovieFilter));
@@ -298,12 +301,22 @@ namespace CinemaAPP.ViewModels
             return char.ToUpper(name[0]) + name[1..];
         }
 
-        // Suất của một ngày: lấy ngay từ bộ đệm (tuần hiện tại / cache) để không chặn UI.
+        // Suất chiếm phòng trong ngày date (bao gồm cả suất chiếu xuyên đêm từ hôm trước tràn sang sau 0h00).
         private List<Showtime> GetDay(DateTime date)
         {
+            IEnumerable<Showtime> source = date >= weekStart && date < weekStart.AddDays(7)
+                ? week
+                : otherDays.TryGetValue(date, out var cached) ? cached : Enumerable.Empty<Showtime>();
+            DateTime nextDay = date.AddDays(1);
+            return source.Where(s => s.StartTime < nextDay && s.EndTime.AddMinutes(Clean) > date).ToList();
+        }
+
+        // Toàn bộ suất trong cửa sổ [date - 1, date + 2) để kiểm tra chồng giờ cả hướng xuyên đêm trước lẫn sau 0h00.
+        private List<Showtime> GetOverlapCandidates(DateTime date)
+        {
             if (date >= weekStart && date < weekStart.AddDays(7))
-                return week.Where(s => s.StartTime.Date == date).ToList();
-            return otherDays.TryGetValue(date, out var list) ? list : new List<Showtime>();
+                return week;
+            return otherDays.TryGetValue(date, out var cached) ? cached : new List<Showtime>();
         }
 
         private async Task LoadOtherDayAsync(DateTime date)
@@ -313,7 +326,8 @@ namespace CinemaAPP.ViewModels
             bool loadedOk = false;
             try
             {
-                list = await Task.Run(() => service.GetRange(date, date.AddDays(1)));
+                // Đọc cả ngày trước và ngày sau để bắt trùng suất chiếu xuyên đêm qua mốc 0h00
+                list = await Task.Run(() => service.GetRange(date.AddDays(-1), date.AddDays(2)));
                 loadedOk = true;
             }
             catch
@@ -539,21 +553,29 @@ namespace CinemaAPP.ViewModels
                 ? new List<Showtime>()
                 : GetDay(formDate.Date).Where(s => s.RoomID == formRoom.RoomID && s.ShowtimeID != editingId)
                                        .OrderBy(s => s.StartTime).ToList();
-            Showtime? conflict = start is DateTime st && dur > 0 ? roomDay.FirstOrDefault(s => Overlaps(s, st, dur)) : null;
+            List<Showtime> overlapPool = formRoom == null || formDate == null || isLoadingDay || IsRoomSlotsLoadFailed
+                ? new List<Showtime>()
+                : GetOverlapCandidates(formDate.Date).Where(s => s.RoomID == formRoom.RoomID && s.ShowtimeID != editingId)
+                                                     .OrderBy(s => s.StartTime).ToList();
+            Showtime? conflict = start is DateTime st && dur > 0 ? overlapPool.FirstOrDefault(s => Overlaps(s, st, dur)) : null;
 
             RoomDayTitle = formRoom == null || formDate == null
                 ? "Lịch phòng trong ngày"
                 : $"Lịch {formRoom.RoomName} · {formDate.Top.ToLower(Format.Vi)} {formDate.Date:dd/MM}";
             RoomSlots = roomDay.Select(s => new RoomSlot(
-                $"{s.StartTime:HH:mm} – {s.EndTime.AddMinutes(Clean):HH:mm}", s.Title, ShowtimeRow.CodeOf(s.ShowtimeID), s == conflict)).ToList();
+                $"{s.StartTime:HH:mm} – {s.EndTime.AddMinutes(Clean):HH:mm}",
+                s.StartTime.Date < formDate!.Date ? $"(Hôm trước) {s.Title}" : s.Title,
+                ShowtimeRow.CodeOf(s.ShowtimeID), s == conflict)).ToList();
 
             EndPreviewText = start is DateTime b && dur > 0
                 ? $"Hết phim lúc {b.AddMinutes(dur):HH:mm} · phòng trống lúc {b.AddMinutes(dur + Clean):HH:mm}"
                 : "Chọn phim và nhập giờ bắt đầu để tính giờ kết thúc.";
 
-            suggestedTime = conflict != null ? FindFreeStart(roomDay, start!.Value, dur) : null;
+            suggestedTime = conflict != null ? FindFreeStart(overlapPool, start!.Value, dur) : null;
             SuggestText = conflict == null ? ""
-                : $"Trùng suất {ShowtimeRow.CodeOf(conflict.ShowtimeID)} ({conflict.StartTime:HH:mm} – {conflict.EndTime.AddMinutes(Clean):HH:mm})."
+                : $"Trùng suất {ShowtimeRow.CodeOf(conflict.ShowtimeID)}"
+                  + (conflict.StartTime.Date != formDate!.Date ? $" ({conflict.StartTime:dd/MM HH:mm} – {conflict.EndTime.AddMinutes(Clean):HH:mm})"
+                     : $" ({conflict.StartTime:HH:mm} – {conflict.EndTime.AddMinutes(Clean):HH:mm})") + "."
                   + (suggestedTime is DateTime g ? $" Giờ trống gần nhất: {g:HH:mm}." : " Phòng không còn chỗ trong ngày này.");
 
             foreach (string name in new[] { nameof(RoomDayTitle), nameof(RoomSlots), nameof(IsRoomSlotsLoading), nameof(IsRoomSlotsLoadFailed), nameof(HasNoRoomSlots),
@@ -615,14 +637,14 @@ namespace CinemaAPP.ViewModels
                 List<Showtime> daySlots;
                 try
                 {
-                    daySlots = await Task.Run(() => service.GetRange(start.Date, start.Date.AddDays(1)));
+                    daySlots = await Task.Run(() => service.GetRange(start.Date.AddDays(-1), start.Date.AddDays(2)));
                     InvalidateOtherDaysCache();
                     if (start.Date < weekStart || start.Date >= weekStart.AddDays(7))
                         otherDays[start.Date] = daySlots;
                     if (IsEditorOpen && formDate?.Date == start.Date)
                         UpdatePreview();
                 }
-                catch { daySlots = GetDay(start.Date); }
+                catch { daySlots = GetOverlapCandidates(start.Date); }
                 var slots = daySlots.Where(s => s.RoomID == chosenRoom.RoomID && s.ShowtimeID != currentEditingId)
                     .Append(clash).ToList();
                 DateTime? free = FindFreeStart(slots, start, movie.DurationMin);
@@ -691,10 +713,6 @@ namespace CinemaAPP.ViewModels
             catch (InvalidOperationException ex)
             {
                 ShowMessage(ex.Message, true);
-            }
-            catch (SqlException ex) when (ex.Number == 547)
-            {
-                ShowMessage($"Suất {row.Code} vừa có vé được bán nên không hủy được.", true);
             }
             catch (Exception ex)
             {
