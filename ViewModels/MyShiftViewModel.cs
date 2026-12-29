@@ -289,6 +289,7 @@ namespace CinemaAPP.ViewModels
                 return (false, ex.Message);
             }
 
+            bool justConfirmed = shift?.IsConfirmed == true && currentShift?.IsConfirmed != true;
             loadState = ShiftLoadState.Loaded;
             cachedSales = stored;
             currentShift = shift;
@@ -302,7 +303,7 @@ namespace CinemaAPP.ViewModels
                 OnPropertyChanged(nameof(CountedCashText));
                 OnPropertyChanged(nameof(ShiftNote));
             }
-            if (isShowingLoadError)
+            if (isShowingLoadError || justConfirmed)
             {
                 isShowingLoadError = false;
                 IsMessageError = false;
@@ -387,7 +388,7 @@ namespace CinemaAPP.ViewModels
             foreach (SaleRecord s in cancelled.OrderByDescending(s => s.CancelledAt))
                 CancelledSales.Add(s);
 
-            systemCash = paid.Where(s => s.Method == PaymentMethod.Cash).Sum(s => s.Total);
+            systemCash = currentShift?.SystemCash ?? paid.Where(s => s.Method == PaymentMethod.Cash).Sum(s => s.Total);
             SystemCashText = Format.Money(systemCash);
             TotalTicketsText = Format.Number(paid.Sum(s => s.TicketCount));
             TotalRevenueText = paid.Sum(s => s.Total).ToString("N0", Format.Vi);

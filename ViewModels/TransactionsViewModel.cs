@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Windows;
 using System.Windows.Input;
 using CinemaAPP.Helpers;
 using CinemaAPP.Models;
@@ -213,7 +212,10 @@ namespace CinemaAPP.ViewModels
                 if (SetProperty(ref selectedStaffRow, value))
                 {
                     // Chưa bàn giao mà nhân viên đã nộp chốt ca thì điền sẵn số tiền nhân viên báo
-                    CountedCashText = (value?.Shift?.ConfirmedCash ?? value?.Shift?.ReportedCash)?.ToString("N0", Format.Vi) ?? "";
+                    var counted = value?.Shift?.ConfirmedCash ?? value?.Shift?.ReportedCash;
+                    SetProperty(ref countedCashText, counted?.ToString("N0", Format.Vi) ?? "", nameof(CountedCashText));
+                    // Hai ca có thể đếm cùng số tiền nhưng có số tiền hệ thống khác nhau.
+                    UpdateDiff();
                     HandoverNote = value?.Shift?.ConfirmNote ?? value?.Shift?.ReportNote ?? "";
                     OnPropertyChanged(nameof(HasStaffSelection));
                     OnPropertyChanged(nameof(HandoverDoneText));
@@ -232,10 +234,10 @@ namespace CinemaAPP.ViewModels
         public string TotalCard { get => totalCard; private set => SetProperty(ref totalCard, value); }
         public string TotalAll { get => totalAll; private set => SetProperty(ref totalAll, value); }
 
-        private GridLength cashWidth, transferWidth, cardWidth;
-        public GridLength CashWidth { get => cashWidth; private set => SetProperty(ref cashWidth, value); }
-        public GridLength TransferWidth { get => transferWidth; private set => SetProperty(ref transferWidth, value); }
-        public GridLength CardWidth { get => cardWidth; private set => SetProperty(ref cardWidth, value); }
+        private decimal cashAmount, transferAmount, cardAmount;
+        public decimal CashAmount { get => cashAmount; private set => SetProperty(ref cashAmount, value); }
+        public decimal TransferAmount { get => transferAmount; private set => SetProperty(ref transferAmount, value); }
+        public decimal CardAmount { get => cardAmount; private set => SetProperty(ref cardAmount, value); }
 
         private string cashPercent = "", transferPercent = "", cardPercent = "";
         public string CashPercent { get => cashPercent; private set => SetProperty(ref cashPercent, value); }
@@ -388,9 +390,7 @@ namespace CinemaAPP.ViewModels
             TotalTransfer = "—";
             TotalCard = "—";
             TotalAll = "—";
-            CashWidth = new GridLength(0, GridUnitType.Star);
-            TransferWidth = new GridLength(0, GridUnitType.Star);
-            CardWidth = new GridLength(0, GridUnitType.Star);
+            CashAmount = TransferAmount = CardAmount = 0;
             CashPercent = "0%";
             TransferPercent = "0%";
             CardPercent = "0%";
@@ -528,10 +528,9 @@ namespace CinemaAPP.ViewModels
             TotalTransfer = transfer.ToString("N0", Format.Vi);
             TotalCard = card.ToString("N0", Format.Vi);
             TotalAll = all.ToString("N0", Format.Vi);
-            // Cột thanh cơ cấu dùng độ rộng sao (*) theo số tiền; chưa có đơn thì cả 3 bằng 0, chỉ còn nền xám
-            CashWidth = new GridLength((double)cash, GridUnitType.Star);
-            TransferWidth = new GridLength((double)transfer, GridUnitType.Star);
-            CardWidth = new GridLength((double)card, GridUnitType.Star);
+            CashAmount = cash;
+            TransferAmount = transfer;
+            CardAmount = card;
             CashPercent = Percent(cash, all);
             TransferPercent = Percent(transfer, all);
             CardPercent = Percent(card, all);
@@ -674,7 +673,7 @@ namespace CinemaAPP.ViewModels
                 DiffText = invalid ? "Nhập số ≥ 0" : "—";
                 return;
             }
-            decimal diff = counted.Value - SelectedStaffRow.Cash;
+            decimal diff = counted.Value - SelectedStaffRow.ReconciliationCash;
             DiffKind = diff == 0 ? "Even" : diff < 0 ? "Short" : "Over";
             DiffLabel = diff == 0 ? "Khớp với hệ thống" : diff < 0 ? "Chênh lệch (thiếu)" : "Chênh lệch (thừa)";
             DiffText = diff == 0 ? "0 đ" : (diff < 0 ? "−" : "+") + Format.Money(Math.Abs(diff));

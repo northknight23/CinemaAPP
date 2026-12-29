@@ -13,7 +13,7 @@ namespace CinemaAPP.Services
     @"SELECT sh.ShiftHandoverID, sh.ShiftDate, sh.AccountID,
                      sh.ReportedCash, sh.ReportNote, sh.ReportedAt,
                      sh.ConfirmedCash, sh.ConfirmNote, sh.ConfirmedAt, sh.ConfirmedBy,
-                     a.Username, a.FullName, ISNULL(c.FullName, N'')
+                     a.Username, a.FullName, ISNULL(c.FullName, N''), sh.SystemCash
               FROM SHIFT_HANDOVER sh
               JOIN ACCOUNT a ON a.AccountID = sh.AccountID
               LEFT JOIN ACCOUNT c ON c.AccountID = sh.ConfirmedBy";
@@ -33,6 +33,7 @@ namespace CinemaAPP.Services
             Username = r.GetString(10),
             FullName = r.GetString(11),
             ConfirmedByName = r.GetString(12),
+            SystemCash = r.IsDBNull(13) ? null : r.GetDecimal(13),
         };
         // Mọi ca có báo cáo hoặc bàn giao trong một ngày (màn Giao dịch & Đối soát).
         public List<ShiftHandover> GetByDate(DateTime day)
@@ -165,24 +166,27 @@ namespace CinemaAPP.Services
                     throw new InvalidOperationException("Ca này đã được xác nhận bàn giao trước đó.");
             }
 
+            // Lưu cùng lúc số đếm thực tế và số hệ thống, kể cả khi Admin xác nhận trực tiếp.
+            decimal systemCash = QuerySystemCash(conn, tx, shiftDate, staffAccountId);
             string sql = exists
                     ? @"UPDATE SHIFT_HANDOVER
-                    SET ConfirmedCash = @Cash, ConfirmNote = @Note, ConfirmedAt = SYSDATETIME(), ConfirmedBy = @Admin
+                    SET ConfirmedCash = @Cash, SystemCash = @SystemCash, ConfirmNote = @Note,
+                        ConfirmedAt = SYSDATETIME(), ConfirmedBy = @Admin
                     WHERE ShiftDate = @Date AND AccountID = @Staff"
-                    : @"INSERT INTO SHIFT_HANDOVER (ShiftDate, AccountID, ConfirmedCash, ConfirmNote, ConfirmedAt, ConfirmedBy)
-                    VALUES (@Date, @Staff, @Cash, @Note, SYSDATETIME(), @Admin)";
+                    : @"INSERT INTO SHIFT_HANDOVER (ShiftDate, AccountID, ConfirmedCash, SystemCash, ConfirmNote, ConfirmedAt, ConfirmedBy)
+                    VALUES (@Date, @Staff, @Cash, @SystemCash, @Note, SYSDATETIME(), @Admin)";
 
             using (var saveCmd = new SqlCommand(sql, conn, tx))
             {
                 saveCmd.Parameters.Add("@Date", SqlDbType.Date).Value = shiftDate;
                 saveCmd.Parameters.Add("@Staff", SqlDbType.Int).Value = staffAccountId;
                 saveCmd.Parameters.Add("@Cash", SqlDbType.Money).Value = countedCash;
+                saveCmd.Parameters.Add("@SystemCash", SqlDbType.Money).Value = systemCash;
                 saveCmd.Parameters.Add("@Note", SqlDbType.NVarChar, 300).Value = trimmedNote;
                 saveCmd.Parameters.Add("@Admin", SqlDbType.Int).Value = adminAccountId;
                 saveCmd.ExecuteNonQuery();
             }
 
-            decimal systemCash = QuerySystemCash(conn, tx, shiftDate, staffAccountId);
             tx.Commit();
             return systemCash;
         }

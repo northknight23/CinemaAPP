@@ -422,8 +422,8 @@
                                             <Border Height="8" CornerRadius="4" Margin="0,6,0,0" Background="{DynamicResource CardBorderBrush}">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="{Binding SoldWidth}"/>
-                                                        <ColumnDefinition Width="{Binding FreeWidth}"/>
+                                                        <ColumnDefinition Width="{Binding Data.SoldSeats, Converter={StaticResource StarLength}}"/>
+                                                        <ColumnDefinition Width="{Binding FreeSeats, Converter={StaticResource StarLength}}"/>
                                                     </Grid.ColumnDefinitions>
                                                     <Border Style="{StaticResource FillBar}"/>
                                                 </Grid>

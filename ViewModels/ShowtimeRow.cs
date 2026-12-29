@@ -1,4 +1,3 @@
-using System.Windows;
 using CinemaAPP.Models;
 
 namespace CinemaAPP.ViewModels
@@ -55,9 +54,7 @@ namespace CinemaAPP.ViewModels
         public string FillText => $"{FillPercent:0}%";
         // Màu thanh lấp đầy: dưới 50% xanh lá, 50–80% vàng, từ 80% đỏ
         public string FillLevel => FillPercent >= 80 ? "High" : FillPercent >= 50 ? "Mid" : "Low";
-        // Thanh lấp đầy: hai cột star, cả hai bằng 0 thì chỉ còn nền xám
-        public GridLength SoldWidth => new GridLength(Data.SoldSeats, GridUnitType.Star);
-        public GridLength FreeWidth => new GridLength(Math.Max(0, Data.TotalSeats - Data.SoldSeats), GridUnitType.Star);
+        public int FreeSeats => Math.Max(0, Data.TotalSeats - Data.SoldSeats);
         public string PriceText => Format.Money(Data.BasePrice);
         public string RevenueText => Data.Revenue == 0 ? "—" : Format.Money(Data.Revenue);
         public string StatusText => StatusName(Status);
