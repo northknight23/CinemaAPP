@@ -26,6 +26,9 @@ namespace CinemaAPP.ViewModels
         public string SubText => $"{Staff.Username} · {Staff.Shift.Split(' ')[0]} {Staff.Shift.Split(' ')[1]}";
         public string Initials => Staff.Initials;
         public string CashText => Cash.ToString("N0", Format.Vi);
+        // Bảng doanh thu vẫn dùng Cash hiện tại. Chỉ phần đối soát dùng số đã chốt.
+        public decimal ReconciliationCash => Shift?.SystemCash ?? Cash;
+        public string ReconciliationCashText => ReconciliationCash.ToString("N0", Format.Vi);
         public string TransferText => Transfer.ToString("N0", Format.Vi);
         public string CardText => Card.ToString("N0", Format.Vi);
         public string TotalText => Total.ToString("N0", Format.Vi);

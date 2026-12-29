@@ -1,6 +1,6 @@
 # Sơ đồ kiến trúc & workflow – UIT Cinema (CinemaAPP)
 
-**Nguồn:** mã nguồn repo (`App.xaml.cs`, `ViewModels/`, `Services/`, `Data/Db.cs`, `Helpers/`, `Database/CinemaDB.sql`) và [LuongBanVe.md](LuongBanVe.md).
+**Nguồn:** mã nguồn repo (`App.xaml.cs`, `ViewModels/`, `Services/`, `Data/Db.cs`, `Helpers/`, `Database/CinemaDB.sql`) và [BanVeSQL.md](BanVeSQL.md).
 **Công nghệ:** WPF .NET 10 · MVVM · ADO.NET (`Microsoft.Data.SqlClient`) · SQL Server · BCrypt.
 
 ---
@@ -14,7 +14,7 @@ flowchart TD
     subgraph V["View – Views/*.xaml"]
         LW["LoginWindow"]
         MW["MainWindow – khung app + menu"]
-        PV["Các màn con<br/>Dashboard, SeatMapDemo, MyShift,<br/>Transactions, Movie/Room/Showtime,<br/>Customer, Account, Revenue"]
+        PV["Các màn con<br/>Dashboard, SeatMap, MyShift,<br/>Transactions, Movie/Room/Showtime,<br/>Customer, Account, Revenue"]
     end
 
     subgraph VM["ViewModel – ViewModels/"]
@@ -42,8 +42,8 @@ flowchart TD
     PV -- "DataContext" --> PVM
     ROOT -. "tạo MainViewModel<br/>+ factory màn con" .-> MVM
     MVM -- "CurrentPage" --> PVM
-    LVM --> SV
-    PVM --> SV
+    LVM -->|IAccountService| SV
+    PVM -->|Interface dịch vụ| SV
     LVM --> SES
     PVM --> SES
     PVM <-.->|"đăng ký / phát sự kiện"| NOTI
@@ -52,7 +52,7 @@ flowchart TD
 ```
 
 ### Chú giải
-- **composition root** – `App.CreateMainViewModel()` tạo sẵn các service dùng chung (`MovieService`, `RoomService`, `BookingService`, `WpfDialogService`, `WpfWindowService`…) và hàm `CreatePageViewModel(pageId, isAdmin)` để `MainViewModel` sinh màn con.
+- **Khởi tạo dịch vụ** – `App.xaml.cs` tạo các dịch vụ dùng chung. `CreatePageViewModel(pageId, isAdmin)` truyền chúng qua interface vào constructor của từng ViewModel.
 - **AppSession** – giữ `CurrentUser` sau khi đăng nhập; `IsAdmin` quyết định menu.
 - **IDataChangeNotifier** – thay event tĩnh: bán vé/hủy đơn → `BookingsChanged`; sửa phòng → `RoomsChanged`, các màn đang mở tự làm mới.
 - **Db.cs** – nơi duy nhất chứa chuỗi kết nối; mỗi hàm service tự `Db.Open()` (ADO.NET thuần, không ORM).
@@ -61,18 +61,18 @@ flowchart TD
 
 | ViewModel | Service / Helper |
 |---|---|
-| `LoginViewModel` | AccountService, AppSession, RememberedLogin |
-| `DashboardViewModel` (Admin) | ShowtimeService, BookingService, RevenueService |
-| `StaffDashboardViewModel` | ShowtimeService, BookingService, CustomerService, ShiftService |
-| `SeatMapDemoViewModel` (Bán vé) | BookingService, CustomerService, ShiftService, IDataChangeNotifier, TicketRewards |
-| `MyShiftViewModel` | BookingService, ShiftService |
-| `TransactionsViewModel` | BookingService, ShiftService |
-| `CustomerManagementViewModel` | CustomerService |
+| `LoginViewModel` | IAccountService, ITimerFactory, IWindowService, ISessionService, RememberedLogin |
+| `DashboardViewModel` (Admin) | IShowtimeService, IBookingService, IRevenueService, ISessionService, ITimerFactory |
+| `StaffDashboardViewModel` | IShowtimeService, IBookingService, ICustomerService, IShiftService, ISessionService, ITimerFactory |
+| `SeatMapViewModel` (Bán vé) | IBookingService, ICustomerService, IShiftService, ISessionService, IDataChangeNotifier, ITimerFactory, TicketRewards |
+| `MyShiftViewModel` | IBookingService, IShiftService, ISessionService |
+| `TransactionsViewModel` | IBookingService, IShiftService, ISessionService |
+| `CustomerManagementViewModel` | ICustomerService, ISessionService |
 | `MovieManagementViewModel` | IMovieService, IDialogService |
-| `RoomManagementViewModel` | IRoomService, IDataChangeNotifier |
-| `ShowtimeManagementViewModel` | ShowtimeService, MovieService |
-| `AccountManagementViewModel` | AccountService |
-| `RevenueViewModel` | RevenueService |
+| `RoomManagementViewModel` | IRoomService, IDataChangeNotifier, ITimerFactory |
+| `ShowtimeManagementViewModel` | IShowtimeService, IMovieService |
+| `AccountManagementViewModel` | IAccountService, ISessionService |
+| `RevenueViewModel` | IRevenueService |
 
 ---
 
@@ -112,7 +112,7 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     actor NV as Nhân viên
-    participant VM as SeatMapDemoViewModel
+    participant VM as SeatMapViewModel
     participant BS as BookingService
     participant CS as CustomerService
     participant DB as SQL Server
@@ -127,16 +127,16 @@ sequenceDiagram
         NV->>VM: Nhập SĐT
         VM->>CS: FindByPhone → tên, điểm
     end
-    NV->>VM: Chọn Tiền mặt / QR / Thẻ, bấm THANH TOÁN
+    NV->>VM: Chọn Tiền mặt / Chuyển khoản / Thẻ, bấm THANH TOÁN
     VM->>BS: CreateBooking(...)
     BS->>DB: BEGIN TRAN
-    Note over BS,DB: Kiểm tra: tài khoản Staff đang hoạt động,<br/>suất chưa bắt đầu, ca chưa chốt,<br/>giá ghế khớp, điểm dùng hợp lệ, tiền đủ
+    Note over BS,DB: Kiểm tra tài khoản Staff, ca và thời gian mở bán,<br/>phim, giờ, định dạng, âm thanh, ghế, giá, điểm và tiền khách đưa
     BS->>DB: INSERT BOOKING → INSERT TICKET từng ghế
     BS->>DB: UPDATE CUSTOMER Points = Points − Used + Earned
     alt Thành công
         BS->>DB: COMMIT
-        BS-->>VM: Booking
         BS--)VM: NotifyBookingsChanged
+        BS-->>VM: Booking
         VM-->>NV: Báo mã đơn, in vé, xóa đơn để bán tiếp
     else Trùng ghế (SqlException 2601/2627)
         BS->>DB: ROLLBACK
@@ -181,7 +181,8 @@ flowchart LR
 ```
 
 ### Điểm cần chú ý
-- Sau khi Staff gửi báo cáo ca (`SHIFT_HANDOVER` có dòng của ngày đó), `SeatMapDemoViewModel.QueryIsShiftClosed()` khóa màn bán vé, và `CreateBooking` / `CancelBooking` cũng tự kiểm tra lại trong transaction.
+- Sau khi Staff gửi báo cáo ca (`SHIFT_HANDOVER` có dòng của ngày đó), `SeatMapViewModel.QueryIsShiftClosed()` khóa màn bán vé, và `CreateBooking` / `CancelBooking` cũng tự kiểm tra lại trong transaction.
+- `ConfirmHandover` lưu số tiền hệ thống (`SystemCash`) cùng số tiền Admin đếm (`ConfirmedCash`). Hai màn chốt ca và đối soát giữ chênh lệch tại lúc bàn giao. Khi hoàn tiền, doanh thu và bảng phương thức thanh toán vẫn cập nhật theo các đơn còn hiệu lực. Ca cũ có `SystemCash` bằng NULL dùng số thực thu hiện tại.
 - Admin không bị ràng buộc "đơn của mình / hôm nay / trước giờ chiếu" khi hủy đơn.
 
 ---

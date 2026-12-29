@@ -468,9 +468,9 @@
                             <Border CornerRadius="7" Height="14" Margin="0,10,0,10" ClipToBounds="True" Background="{DynamicResource CardBorderBrush}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="{Binding CashWidth}"/>
-                                        <ColumnDefinition Width="{Binding TransferWidth}"/>
-                                        <ColumnDefinition Width="{Binding CardWidth}"/>
+                                        <ColumnDefinition Width="{Binding CashAmount, Converter={StaticResource StarLength}}"/>
+                                        <ColumnDefinition Width="{Binding TransferAmount, Converter={StaticResource StarLength}}"/>
+                                        <ColumnDefinition Width="{Binding CardAmount, Converter={StaticResource StarLength}}"/>
                                     </Grid.ColumnDefinitions>
                                     <Border Background="{DynamicResource SuccessBrush}" CornerRadius="7,0,0,7" Margin="0,0,1,0"/>
                                     <Border Grid.Column="1" Background="{DynamicResource PrimaryBrush}" Margin="1,0"/>
@@ -622,7 +622,7 @@
                                 <Grid Style="{StaticResource DetailRow}">
                                     <TextBlock Text="Tiền mặt theo hệ thống" Style="{StaticResource Muted}"/>
                                     <TextBlock Style="{StaticResource Cell}" FontWeight="SemiBold" HorizontalAlignment="Right">
-                                        <Run Text="{Binding SelectedStaffRow.CashText, Mode=OneWay}"/> <Run Text="đ"/>
+                                        <Run Text="{Binding SelectedStaffRow.ReconciliationCashText, Mode=OneWay}"/> <Run Text="đ"/>
                                     </TextBlock>
                                 </Grid>
                                 <Grid Style="{StaticResource DetailRow}">

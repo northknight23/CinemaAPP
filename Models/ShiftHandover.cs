@@ -13,6 +13,8 @@ namespace CinemaAPP.Models
         public string? ReportNote { get; set; }
         public DateTime? ReportedAt { get; set; }
         public decimal? ConfirmedCash { get; set; }
+        // Tiền hệ thống khi Admin xác nhận. Ca chưa bàn giao hoặc tạo trước nâng cấp có giá trị null.
+        public decimal? SystemCash { get; set; }
         public string? ConfirmNote { get; set; }
         public DateTime? ConfirmedAt { get; set; }
         public int? ConfirmedBy { get; set; }
